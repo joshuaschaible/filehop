@@ -6,12 +6,12 @@
 <title>FileHop</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <style>
-  /* Pure neutral greys (no warm or cool tint); FileHop's violet is only a small solid accent:
-     main button, selected device, progress and focus. */
+  /* Pure neutral greys (no warm or cool tint) all the way through: the accent (main button, selected
+     device, progress, focus) is near-black in light mode and near-white in dark mode. */
   :root {
     --bg: #f4f4f4; --panel: #ffffff; --panel-2: #fafafa; --hover: #efefef;
     --text: #1a1a1a; --muted: #6b6b6b; --faint: #a3a3a3; --border: #e3e3e3;
-    --accent: #5b4de6; --accent-soft: #efefef; --on-accent: #ffffff;
+    --accent: #1a1a1a; --accent-hover: #3a3a3a; --accent-soft: #efefef; --on-accent: #ffffff;
     --ok: #2f7d4f; --ok-soft: #eaf3ec; --err: #c4412f; --err-soft: #fbece8; --warn: #96600a; --warn-soft: #fbf2e1;
     --radius: 12px; --shadow: 0 1px 2px rgba(0, 0, 0, .05);
     color-scheme: light;
@@ -20,7 +20,7 @@
   :root[data-theme="dark"] {
     --bg: #1c1c1c; --panel: #242424; --panel-2: #292929; --hover: #313131;
     --text: #f2f2f2; --muted: #a3a3a3; --faint: #737373; --border: #383838;
-    --accent: #9d95f6; --accent-soft: #303030; --on-accent: #1c1c1c;
+    --accent: #f2f2f2; --accent-hover: #d6d6d6; --accent-soft: #303030; --on-accent: #1a1a1a;
     --ok: #6cc08b; --ok-soft: #243028; --err: #ef8a78; --err-soft: #3a2521; --warn: #e9b15c; --warn-soft: #362d1d;
     --shadow: none;
     color-scheme: dark;
@@ -29,7 +29,7 @@
     :root[data-theme="system"] {
       --bg: #1c1c1c; --panel: #242424; --panel-2: #292929; --hover: #313131;
       --text: #f2f2f2; --muted: #a3a3a3; --faint: #737373; --border: #383838;
-      --accent: #9d95f6; --accent-soft: #303030; --on-accent: #1c1c1c;
+      --accent: #f2f2f2; --accent-hover: #d6d6d6; --accent-soft: #303030; --on-accent: #1a1a1a;
       --ok: #6cc08b; --ok-soft: #243028; --err: #ef8a78; --err-soft: #3a2521; --warn: #e9b15c; --warn-soft: #362d1d;
       --shadow: none;
       color-scheme: dark;
@@ -57,7 +57,7 @@
   button:hover:not(:disabled) { background: var(--hover); }
   button:disabled { opacity: .45; cursor: default; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
-  button.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+  button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
   button.quiet { border-color: transparent; background: transparent; color: var(--muted); padding: 4px 8px; }
   button.quiet:hover:not(:disabled) { color: var(--text); }
   /* Icon-only buttons: a fixed square with the icon centred exactly (an inline icon would sit on the
