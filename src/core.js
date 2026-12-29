@@ -388,6 +388,7 @@ function createFileHop(options = {}) {
   const UI_TOKEN = crypto.randomBytes(24).toString('hex');
   let actualPort = opts.port;
   let uiHtml = '';
+  let iconSvg = '';
   const timers = [];
 
   // ---------------------------------------------------------------- live updates to the window (SSE)
@@ -1256,6 +1257,10 @@ function createFileHop(options = {}) {
         });
         return res.end(html);
       }
+      if (req.method === 'GET' && url.pathname === '/icon.svg') {
+        res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'max-age=3600' });
+        return res.end(iconSvg);
+      }
       if (url.pathname === '/api/events') {
         if (!safeEqual(url.searchParams.get('token') || '', UI_TOKEN)) return sendJson(res, 403, { error: 'Reload the window' });
         return openSse(req, res);
@@ -1323,6 +1328,7 @@ function createFileHop(options = {}) {
     if (started) return api;
     saveConfig();
     uiHtml = fs.readFileSync(path.join(__dirname, 'ui.html'), 'utf8');
+    iconSvg = fs.readFileSync(path.join(__dirname, 'icon.svg'), 'utf8');
     actualPort = await listenWithFallback(opts.port);
     startDiscovery();
     timers.push(

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FileHop</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M10 17l6-6 6 6M16 11v11' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
 <style>
   :root {
     --bg: #f3f4f7; --panel: #ffffff; --panel-2: #f7f8fa; --hover: #f0f1f5;
@@ -65,7 +65,7 @@
     background: var(--panel); border-bottom: 1px solid var(--border);
   }
   .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; letter-spacing: -.01em; }
-  .logo { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
+  .logo { width: 30px; height: 30px; display: block; }
   .whoami { margin-left: auto; color: var(--muted); display: flex; align-items: center; gap: 8px; min-width: 0; }
   .whoami strong { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .live { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
@@ -103,7 +103,7 @@
   .peer:hover .forget { visibility: visible; }
   .empty { color: var(--muted); padding: 10px 16px 14px; font-size: 13px; }
   .empty b { color: var(--text); font-weight: 600; }
-  .add-peer { display: flex; gap: 6px; padding: 8px 12px 12px; border-top: 1px solid var(--border); margin-top: auto; }
+  .add-peer { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--border); margin-top: auto; }
   .add-peer input { font-size: 13px; padding: 6px 9px; }
 
   .this-pc { padding: 4px 16px 14px; display: grid; gap: 10px; }
@@ -197,7 +197,9 @@
 
   .addr-row { display: flex; align-items: center; gap: 6px; }
   .addr-row code { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .copy-btn { padding: 3px 6px; line-height: 0; color: var(--muted); }
+  /* Fixed size, so swapping the copy icon for the check mark can't change the layout. */
+  .copy-btn { flex: none; width: 28px; height: 28px; padding: 0; display: inline-grid; place-items: center; color: var(--muted); }
+  .copy-btn svg { width: 15px; height: 15px; }
   .copy-btn.copied { color: var(--ok); border-color: var(--ok); }
 
   #toast {
@@ -218,7 +220,7 @@
 <div class="app">
   <header>
     <div class="brand">
-      <span class="logo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13l6-6 6 6M12 7v12"/></svg></span>
+      <img class="logo" src="/icon.svg" alt="" width="30" height="30">
       FileHop
     </div>
     <div class="whoami" title="This is how other computers see this one"><span class="live"></span><span>Visible as</span><strong id="meName">…</strong></div>
