@@ -1,0 +1,1113 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FileHop</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M10 17l6-6 6 6M16 11v11' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f3f4f7; --panel: #ffffff; --panel-2: #f7f8fa; --hover: #f0f1f5;
+    --text: #14161b; --muted: #687080; --faint: #9aa1ad; --border: #e3e5ea;
+    --accent: #4f46e5; --accent-soft: #eef0ff; --on-accent: #ffffff;
+    --ok: #0f8a5f; --ok-soft: #e7f6ef; --err: #c8312b; --err-soft: #fdeceb; --warn: #9a5b00; --warn-soft: #fff4e0;
+    --radius: 12px; --shadow: 0 1px 2px rgba(16, 24, 40, .05);
+    color-scheme: light;
+  }
+  /* Dark colours: when chosen in Settings, or when set to System and the computer is in dark mode. */
+  :root[data-theme="dark"] {
+    --bg: #0f1115; --panel: #171a20; --panel-2: #1c1f27; --hover: #222631;
+    --text: #e8eaef; --muted: #9ba2b0; --faint: #6c7381; --border: #2a2e38;
+    --accent: #8b8cf8; --accent-soft: #24264a; --on-accent: #0f1115;
+    --ok: #45c99a; --ok-soft: #12291f; --err: #f2847d; --err-soft: #2f1716; --warn: #f0b75a; --warn-soft: #2d2312;
+    --shadow: none;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root[data-theme="system"] {
+      --bg: #0f1115; --panel: #171a20; --panel-2: #1c1f27; --hover: #222631;
+      --text: #e8eaef; --muted: #9ba2b0; --faint: #6c7381; --border: #2a2e38;
+      --accent: #8b8cf8; --accent-soft: #24264a; --on-accent: #0f1115;
+      --ok: #45c99a; --ok-soft: #12291f; --err: #f2847d; --err-soft: #2f1716; --warn: #f0b75a; --warn-soft: #2d2312;
+      --shadow: none;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+    background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased;
+  }
+  button {
+    font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--border); background: var(--panel);
+    border-radius: 8px; padding: 6px 13px; white-space: nowrap;
+  }
+  button:hover:not(:disabled) { background: var(--hover); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+  button.quiet { border-color: transparent; background: transparent; color: var(--muted); padding: 4px 8px; }
+  button.quiet:hover:not(:disabled) { color: var(--text); }
+  button.danger { color: var(--err); }
+  input[type=text] {
+    font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 10px; width: 100%; min-width: 0;
+  }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  svg { flex: none; }
+
+  .app { display: flex; flex-direction: column; height: 100vh; }
+  .app > main { flex: 1; }
+  header {
+    display: flex; align-items: center; gap: 12px; padding: 10px 20px;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; letter-spacing: -.01em; }
+  .logo { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
+  .whoami { margin-left: auto; color: var(--muted); display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .whoami strong { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .live { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+  .banner { padding: 8px 20px; background: var(--err-soft); color: var(--err); display: flex; gap: 12px; align-items: center; }
+  .banner[hidden] { display: none; }
+  .banner.info { background: var(--accent-soft); color: var(--text); }
+  .banner.info button { padding: 4px 12px; }
+  .banner .grow { flex: 1; }
+
+  main { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; padding: 16px 20px 20px; min-height: 0; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .panel-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; }
+  .panel-head h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .panel-head .spacer { flex: 1; }
+
+  /* devices */
+  aside { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+  .devices { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .scanning { display: inline-flex; align-items: center; gap: 6px; color: var(--faint); font-size: 12px; }
+  .scanning i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+  #peerList { overflow: auto; padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
+  .peer {
+    display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; padding: 9px 10px;
+    border: 1px solid transparent; background: transparent; border-radius: 10px;
+  }
+  .peer:hover:not(:disabled) { background: var(--hover); }
+  .peer[aria-checked=true] { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+  .peer-icon { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); }
+  .peer[aria-checked=true] .peer-icon { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .peer-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .peer-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .peer-meta { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .peer .forget { visibility: hidden; padding: 2px 6px; }
+  .peer:hover .forget { visibility: visible; }
+  .empty { color: var(--muted); padding: 10px 16px 14px; font-size: 13px; }
+  .empty b { color: var(--text); font-weight: 600; }
+  .add-peer { display: flex; gap: 6px; padding: 8px 12px 12px; border-top: 1px solid var(--border); margin-top: auto; }
+  .add-peer input { font-size: 13px; padding: 6px 9px; }
+
+  .this-pc { padding: 4px 16px 14px; display: grid; gap: 10px; }
+  .kv { display: grid; gap: 1px; }
+  .kv span { font-size: 12px; color: var(--muted); }
+  .kv div { overflow-wrap: anywhere; }
+  .kv code { font: 12.5px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  /* send area */
+  .content { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 16px; min-height: 0; }
+  .send { padding: 14px; display: grid; gap: 12px; }
+  .drop {
+    border: 1.5px dashed var(--border); border-radius: 10px; padding: 26px 16px; text-align: center;
+    display: grid; gap: 10px; justify-items: center; background: var(--panel-2); transition: border-color .15s, background .15s;
+  }
+  .drop .drop-icon { color: var(--accent); }
+  .drop-title { font-size: 15px; font-weight: 600; }
+  .drop-sub { color: var(--muted); font-size: 13px; margin-top: -6px; }
+  body.dragging .drop { border-color: var(--accent); background: var(--accent-soft); }
+  .send.compact .drop { padding: 12px 14px; grid-auto-flow: column; justify-content: start; align-items: center; text-align: left; gap: 12px; }
+  .send.compact .drop-sub { display: none; }
+  .send.compact .drop .row { margin-left: auto; }
+  .staged { display: grid; gap: 8px; }
+  .staged[hidden] { display: none; }
+  .staged-head { display: flex; align-items: baseline; gap: 10px; }
+  .staged-head strong { font-weight: 600; }
+  .staged-head .muted { color: var(--muted); }
+  #stagedList { list-style: none; margin: 0; padding: 0; max-height: 190px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+  #stagedList li { display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 12px; border-top: 1px solid var(--border); }
+  #stagedList li:first-child { border-top: 0; }
+  .item-icon { color: var(--muted); display: grid; }
+  .item-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item-meta { color: var(--muted); font-size: 12.5px; }
+  .send-row { display: flex; align-items: center; gap: 12px; }
+  .send-row .hint { color: var(--muted); font-size: 13px; flex: 1; }
+  .send-row .primary { padding: 8px 18px; }
+
+  /* transfers */
+  .transfers { display: flex; flex-direction: column; min-height: 0; }
+  #transferList { overflow: auto; padding: 4px 14px 14px; display: grid; gap: 8px; align-content: start; }
+  .xfer { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+  .xfer.incoming { border-color: var(--accent); background: var(--accent-soft); }
+  .xfer-icon { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); }
+  .xfer[data-state=done] .xfer-icon { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+  .xfer[data-state=bad] .xfer-icon { background: var(--err-soft); color: var(--err); border-color: transparent; }
+  .xfer[data-state=active] .xfer-icon { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  .xfer-main { display: grid; gap: 6px; min-width: 0; }
+  .xfer-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .xfer-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  .xfer-actions { display: flex; gap: 6px; }
+  .xfer-actions button { padding: 4px 11px; font-size: 13px; }
+  .xfer-sub { color: var(--muted); font-size: 12.5px; margin-top: -4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar { height: 6px; border-radius: 99px; background: var(--hover); overflow: hidden; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .25s linear; }
+  .xfer[data-state=done] .bar > div { background: var(--ok); }
+  .xfer[data-state=bad] .bar > div { background: var(--err); }
+  .xfer-status { font-size: 12.5px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
+  .xfer[data-state=bad] .xfer-status { color: var(--err); }
+  .xfer[data-state=done] .xfer-status { color: var(--ok); }
+  .xfer-status .right { margin-left: auto; }
+
+  /* dialogs */
+  dialog {
+    border: 1px solid var(--border); border-radius: 14px; padding: 0; background: var(--panel); color: var(--text);
+    width: min(480px, calc(100vw - 32px)); box-shadow: 0 20px 50px rgba(0, 0, 0, .25);
+  }
+  dialog::backdrop { background: rgba(10, 12, 18, .45); }
+  .dlg { padding: 20px 22px; display: grid; gap: 14px; }
+  .dlg h3 { margin: 0; font-size: 17px; line-height: 1.3; }
+  .dlg .sub { color: var(--muted); margin-top: -8px; }
+  .dlg ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 10px; max-height: 210px; overflow: auto; }
+  .dlg li { display: flex; gap: 10px; align-items: center; padding: 7px 12px; border-top: 1px solid var(--border); }
+  .dlg li:first-child { border-top: 0; }
+  .dlg .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+  .dlg .actions .primary { padding: 7px 20px; }
+  .note { font-size: 13px; color: var(--muted); }
+  .note code { font: 12.5px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--text); overflow-wrap: anywhere; }
+  .warnbox { font-size: 13px; color: var(--warn); background: var(--warn-soft); padding: 8px 12px; border-radius: 8px; }
+  .errbox { font-size: 13px; color: var(--err); background: var(--err-soft); padding: 8px 12px; border-radius: 8px; }
+  label.field { display: grid; gap: 5px; font-size: 13px; color: var(--muted); }
+  label.field > div { display: flex; gap: 6px; }
+  fieldset.field { border: 0; margin: 0; padding: 0; display: grid; gap: 5px; font-size: 13px; color: var(--muted); }
+  fieldset.field legend { padding: 0; margin-bottom: 5px; }
+  .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 9px; padding: 2px; background: var(--panel-2); width: max-content; }
+  .segmented label { position: relative; }
+  .segmented input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .segmented span { display: block; padding: 5px 16px; border-radius: 7px; color: var(--muted); font-size: 13.5px; }
+  .segmented input:checked + span { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+  .segmented input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .addr-row { display: flex; align-items: center; gap: 6px; }
+  .addr-row code { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .copy-btn { padding: 3px 6px; line-height: 0; color: var(--muted); }
+  .copy-btn.copied { color: var(--ok); border-color: var(--ok); }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none;
+    background: var(--text); color: var(--panel); padding: 9px 16px; border-radius: 10px; max-width: min(560px, 90vw);
+    transition: opacity .2s, transform .2s; font-size: 13.5px; box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%); }
+  #toast.error { background: var(--err); color: #fff; }
+
+  @media (max-width: 760px) {
+    main { grid-template-columns: 1fr; overflow: auto; }
+    aside .devices { max-height: 300px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span class="logo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13l6-6 6 6M12 7v12"/></svg></span>
+      FileHop
+    </div>
+    <div class="whoami" title="This is how other computers see this one"><span class="live"></span><span>Visible as</span><strong id="meName">…</strong></div>
+    <button class="quiet" id="settingsBtn" title="Settings" aria-label="Settings">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </header>
+  <div class="banner" id="offline" hidden>
+    <span id="offlineText">Lost contact with FileHop. Is it still running?</span>
+    <button id="reloadBtn">Reload</button>
+  </div>
+  <div class="banner info" id="updateBanner" hidden>
+    <span class="grow" id="updateText"></span>
+    <button id="updateBtn" class="primary"></button>
+  </div>
+
+  <main>
+    <aside>
+      <section class="panel devices" aria-labelledby="devicesTitle">
+        <div class="panel-head">
+          <h2 id="devicesTitle">Nearby devices</h2><span class="spacer"></span>
+          <span class="scanning"><i></i>Searching</span>
+        </div>
+        <div id="peerList" role="radiogroup" aria-labelledby="devicesTitle"></div>
+        <div class="empty" id="peerEmpty">
+          No devices yet. Open <b>FileHop</b> on the other computer and it will show up here.
+          Both computers need to be on the same network.
+        </div>
+        <form class="add-peer" id="addPeerForm" autocomplete="off">
+          <input type="text" id="addPeerInput" placeholder="Not showing? Add by IP" aria-label="IP address of the other computer">
+          <button type="submit">Add</button>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="thisPcTitle">
+        <div class="panel-head"><h2 id="thisPcTitle">This computer</h2></div>
+        <div class="this-pc">
+          <div class="kv"><span>Address</span><div id="meAddr">…</div></div>
+          <div class="kv"><span>Received files go to</span><div><code id="meDir">…</code></div></div>
+          <div class="row">
+            <button id="openDirBtn">Open folder</button>
+            <button id="changeDirBtn">Change…</button>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <section class="content">
+      <section class="panel send" id="sendPanel" aria-label="Send files">
+        <div class="drop" id="drop">
+          <span class="drop-icon"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span>
+          <div class="drop-title" id="dropTitle">Drop files or folders here</div>
+          <div class="drop-sub">or pick them yourself</div>
+          <div class="row">
+            <button id="chooseFiles">Choose files</button>
+            <button id="chooseFolder">Choose folder</button>
+          </div>
+        </div>
+        <div class="staged" id="staged" hidden>
+          <div class="staged-head">
+            <strong id="stagedSummary"></strong><span class="muted" id="stagedSize"></span>
+            <span style="flex:1"></span>
+            <button class="quiet" id="clearStaged">Clear</button>
+          </div>
+          <ul id="stagedList"></ul>
+          <div class="send-row">
+            <span class="hint" id="sendHint"></span>
+            <button class="primary" id="sendBtn" disabled>Send</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel transfers" aria-labelledby="transfersTitle">
+        <div class="panel-head">
+          <h2 id="transfersTitle">Transfers</h2><span class="spacer"></span>
+          <button class="quiet" id="clearDone" hidden>Clear finished</button>
+        </div>
+        <div id="transferList"></div>
+        <div class="empty" id="transferEmpty">Nothing sent or received yet.</div>
+      </section>
+    </section>
+  </main>
+</div>
+
+<dialog id="offerDlg">
+  <div class="dlg">
+    <h3 id="offerTitle"></h3>
+    <div class="sub" id="offerSub"></div>
+    <ul id="offerItems"></ul>
+    <div class="note">Saving to <code id="offerDir"></code></div>
+    <div class="warnbox" id="offerWarn" hidden></div>
+    <div class="actions">
+      <button id="offerLater" class="quiet">Decide later</button>
+      <button id="offerDecline">Decline</button>
+      <button id="offerAccept" class="primary">Accept</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="settingsDlg">
+  <form class="dlg" id="settingsForm" autocomplete="off">
+    <h3>Settings</h3>
+    <label class="field">Name other computers see
+      <input type="text" id="setName" maxlength="64" required>
+    </label>
+    <label class="field">Save received files to
+      <div><input type="text" id="setDir" spellcheck="false"><button type="button" id="setDirBrowse">Browse…</button></div>
+    </label>
+    <fieldset class="field">
+      <legend>Appearance</legend>
+      <div class="segmented" role="radiogroup" aria-label="Appearance">
+        <label><input type="radio" name="theme" value="system"><span>System</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+        <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+      </div>
+    </fieldset>
+    <div class="errbox" id="settingsErr" hidden></div>
+    <div class="note" id="settingsInfo"></div>
+    <div class="note row" id="settingsUpdate" hidden style="align-items:center">
+      <span id="settingsUpdateText" style="flex:1"></span>
+      <button type="button" id="checkUpdatesBtn">Check for updates</button>
+    </div>
+    <div class="actions">
+      <button type="button" id="settingsCancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<input type="file" id="pickFiles" multiple hidden>
+<input type="file" id="pickFolder" webkitdirectory hidden>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+const TOKEN = '__FILEHOP_TOKEN__';
+const $ = (s) => document.querySelector(s);
+
+// ------------------------------------------------------------ helpers
+
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k === 'html') el.innerHTML = v; // only ever used with the static icons below
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid == null || kid === false) continue;
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+
+const ICON = {
+  desktop: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+  laptop: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg>',
+  file: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>',
+  folder: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  up: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+  down: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
+  check: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  x: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  copy: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>',
+  alert: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg>',
+};
+
+function fmtBytes(n) {
+  if (!Number.isFinite(n)) return '';
+  if (n < 1024) return `${n} B`;
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let i = -1;
+  do { n /= 1024; i++; } while (n >= 1024 && i < units.length - 1);
+  return `${n.toFixed(n < 10 ? 1 : 0)} ${units[i]}`;
+}
+function fmtDuration(s) {
+  if (!Number.isFinite(s) || s < 0) return '';
+  s = Math.ceil(s);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ${String(s % 60).padStart(2, '0')}s`;
+  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+}
+const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+const PLATFORM = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let toastTimer;
+function toast(msg, kind) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.className = `show ${kind || ''}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = kind || ''; }, kind === 'error' ? 6000 : 3000);
+}
+
+async function api(path, opts = {}) {
+  const headers = { 'x-filehop-token': TOKEN };
+  let body = opts.body;
+  if (opts.json !== undefined) { headers['content-type'] = 'application/json'; body = JSON.stringify(opts.json); }
+  const res = await fetch(path, { method: opts.method || (body !== undefined ? 'POST' : 'GET'), headers, body });
+  const text = await res.text();
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch { /* ignore */ }
+  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status });
+  return data;
+}
+
+// ------------------------------------------------------------ state
+
+const state = {
+  me: null,
+  settings: null,
+  peers: [],
+  transfers: new Map(),
+  selectedPeer: localStorage.getItem('filehop.peer') || null,
+};
+// In the desktop app, files are read straight from disk by the app, so we only keep their paths.
+// In a plain browser, the page holds the File objects and uploads them itself.
+const DESKTOP = Boolean(window.filehop && window.filehop.desktop);
+const staged = new Map();      // browser: relative path -> File
+const stagedDirs = new Set();  // browser: empty folders (relative paths)
+const stagedPaths = new Map(); // desktop: path on disk -> { path, name, isDir, files, bytes }
+let stageVersion = 0;
+const ipcMessage = (err) => String(err && err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+const uploads = new Map();     // transfer id -> { stopped }
+const speeds = new Map();      // transfer id -> [{ t, b }]
+const laterOffers = new Set(); // incoming requests the user chose to answer later
+
+// ------------------------------------------------------------ live connection
+
+let es;
+function connect() {
+  es = new EventSource(`/api/events?token=${encodeURIComponent(TOKEN)}`);
+  es.addEventListener('init', (e) => {
+    const d = JSON.parse(e.data);
+    state.me = d.me;
+    state.settings = d.settings;
+    state.peers = d.peers;
+    state.transfers = new Map(d.transfers.map((t) => [t.id, t]));
+    $('#transferList').replaceChildren();
+    $('#offline').hidden = true;
+    renderMe(); renderPeers(); renderStaged();
+    for (const t of state.transfers.values()) renderTransfer(t);
+    renderTransfersMeta();
+    maybeShowOffer();
+  });
+  es.addEventListener('peers', (e) => { state.peers = JSON.parse(e.data); renderPeers(); renderStaged(); });
+  es.addEventListener('me', (e) => { state.me = JSON.parse(e.data); renderMe(); });
+  es.addEventListener('settings', (e) => { state.settings = JSON.parse(e.data); renderMe(); });
+  es.addEventListener('transfer', (e) => {
+    const t = JSON.parse(e.data);
+    state.transfers.set(t.id, t);
+    trackSpeed(t);
+    renderTransfer(t);
+    renderTransfersMeta();
+    maybeShowOffer();
+  });
+  es.addEventListener('transfer-removed', (e) => {
+    const { id } = JSON.parse(e.data);
+    state.transfers.delete(id);
+    document.querySelector(`.xfer[data-id="${id}"]`)?.remove();
+    renderTransfersMeta();
+  });
+  es.onopen = () => { $('#offline').hidden = true; };
+  es.onerror = () => {
+    $('#offline').hidden = false;
+    // A restarted FileHop has a new access key, so this page needs a reload.
+    fetch('/api/state', { headers: { 'x-filehop-token': TOKEN } }).then((r) => {
+      if (r.status === 403) { $('#offlineText').textContent = 'FileHop was restarted.'; es.close(); }
+    }, () => {});
+  };
+}
+$('#reloadBtn').onclick = () => location.reload();
+
+// ------------------------------------------------------------ this computer
+
+function renderMe() {
+  if (!state.me) return;
+  $('#meName').textContent = state.settings?.name || state.me.name;
+  const addrs = state.me.addresses.slice(0, 2).map((a) => (state.me.port === 48620 ? a : `${a}:${state.me.port}`));
+  const box = $('#meAddr');
+  if (box.dataset.k !== addrs.join(',')) {
+    box.dataset.k = addrs.join(',');
+    box.replaceChildren(...(addrs.length
+      ? addrs.map((a) => h('div', { class: 'addr-row' },
+        h('code', { text: a }),
+        h('button', { class: 'copy-btn', title: 'Copy address', 'aria-label': `Copy ${a}`, html: ICON.copy, onclick: (e) => copyText(a, e.currentTarget) })))
+      : [h('code', { text: 'Not connected to a network' })]));
+  }
+  $('#meDir').textContent = state.settings?.receiveDir || '';
+  applyTheme(state.settings?.theme);
+  document.title = titleText();
+}
+
+async function copyText(text, btn) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // Older browsers: fall back to a hidden text box.
+    const ta = h('textarea', { style: 'position:fixed;opacity:0' });
+    ta.value = text;
+    document.body.append(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+  btn.classList.add('copied');
+  btn.innerHTML = ICON.check;
+  toast(`Copied ${text}`);
+  setTimeout(() => { btn.classList.remove('copied'); btn.innerHTML = ICON.copy; }, 1500);
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = ['light', 'dark'].includes(theme) ? theme : 'system';
+}
+
+$('#openDirBtn').onclick = () => api('/api/open-receive-dir', { json: {} }).catch((e) => toast(e.message, 'error'));
+$('#changeDirBtn').onclick = async () => {
+  const picked = await pickFolder();
+  if (!picked) return;
+  try { await api('/api/settings', { json: { receiveDir: picked } }); toast('Received files will be saved to the new folder'); }
+  catch (e) { toast(e.message, 'error'); }
+};
+
+async function pickFolder() {
+  if (DESKTOP) return window.filehop.pickReceiveFolder();
+  try {
+    const r = await api('/api/pick-folder', { json: {} });
+    if (!r.unsupported) return r.path;
+  } catch { /* fall through to typing it */ }
+  const typed = prompt('Folder for received files (full path):', state.settings?.receiveDir || '');
+  return typed && typed.trim();
+}
+
+// ------------------------------------------------------------ devices
+
+function renderPeers() {
+  const list = $('#peerList');
+  const peers = state.peers;
+  if (state.selectedPeer && !peers.some((p) => p.id === state.selectedPeer) && peers.length) {
+    // Remembered device is gone (for now); fall back to the only one if there is exactly one.
+    if (peers.length === 1) state.selectedPeer = peers[0].id;
+  }
+  if (!state.selectedPeer && peers.length === 1) state.selectedPeer = peers[0].id;
+  list.replaceChildren(...peers.map((p) => {
+    const selected = p.id === state.selectedPeer;
+    const kind = p.platform === 'darwin' ? 'laptop' : 'desktop';
+    return h('div', { class: 'peer', role: 'radio', tabindex: '0', 'aria-checked': String(selected),
+      onclick: () => selectPeer(p.id),
+      onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectPeer(p.id); } } },
+      h('span', { class: 'peer-icon', html: ICON[kind] }),
+      h('span', { class: 'peer-text' },
+        h('span', { class: 'peer-name', text: p.name }),
+        h('span', { class: 'peer-meta', text: [PLATFORM[p.platform] || p.platform, p.host].filter(Boolean).join(' · ') })),
+      p.manual ? h('button', { class: 'quiet forget', title: 'Forget this address', 'aria-label': `Forget ${p.name}`, html: ICON.x,
+        onclick: (e) => { e.stopPropagation(); api('/api/peers/forget', { json: { id: p.id } }).catch((err) => toast(err.message, 'error')); } }) : null);
+  }));
+  $('#peerEmpty').hidden = peers.length > 0;
+}
+
+function selectPeer(id) {
+  state.selectedPeer = id;
+  localStorage.setItem('filehop.peer', id);
+  renderPeers();
+  renderStaged();
+}
+
+$('#addPeerForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const input = $('#addPeerInput');
+  const address = input.value.trim();
+  if (!address) return;
+  const btn = e.submitter || $('#addPeerForm button');
+  btn.disabled = true;
+  try {
+    const p = await api('/api/peers/add', { json: { address } });
+    input.value = '';
+    if (p.id) selectPeer(p.id);
+    toast(`Added ${p.name || address}`);
+  } catch (err) { toast(err.message, 'error'); }
+  finally { btn.disabled = false; }
+};
+
+// ------------------------------------------------------------ choosing what to send
+
+$('#chooseFiles').onclick = async () => {
+  if (!DESKTOP) return $('#pickFiles').click();
+  stageDesktopPaths(await window.filehop.pickFiles());
+};
+$('#chooseFolder').onclick = async () => {
+  if (!DESKTOP) return $('#pickFolder').click();
+  stageDesktopPaths(await window.filehop.pickFolders());
+};
+
+async function stageDesktopPaths(paths) {
+  if (!paths || !paths.length) return;
+  const title = $('#dropTitle');
+  title.textContent = 'Reading…';
+  try {
+    const r = await window.filehop.scanPaths(paths);
+    for (const g of r.groups) stagedPaths.set(g.path, g);
+    stageVersion++;
+    if (r.skipped) toast(`${plural(r.skipped, 'item')} couldn't be read and will be skipped`, 'error');
+  } catch (err) {
+    toast(ipcMessage(err), 'error');
+  } finally {
+    renderStaged();
+  }
+}
+$('#pickFiles').onchange = (e) => {
+  for (const f of e.target.files) stageFile(f, f.name);
+  e.target.value = '';
+  renderStaged();
+};
+$('#pickFolder').onchange = (e) => {
+  const files = [...e.target.files];
+  if (!files.length) toast('That folder is empty');
+  for (const f of files) stageFile(f, f.webkitRelativePath || f.name);
+  e.target.value = '';
+  renderStaged();
+};
+
+function stageFile(file, relPath) {
+  staged.set(relPath.replace(/\\/g, '/'), file);
+  stageVersion++;
+}
+
+let dragDepth = 0;
+const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+document.addEventListener('dragenter', (e) => { if (hasFiles(e)) { dragDepth++; document.body.classList.add('dragging'); } });
+document.addEventListener('dragleave', (e) => {
+  if (hasFiles(e) && --dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); }
+});
+document.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+document.addEventListener('drop', async (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  document.body.classList.remove('dragging');
+  if (DESKTOP) {
+    const paths = [...e.dataTransfer.files].map((f) => window.filehop.pathForFile(f)).filter(Boolean);
+    if (paths.length) stageDesktopPaths(paths);
+    else toast('Those items can\'t be sent (they are not files on this computer)', 'error');
+    return;
+  }
+  // Entries must be read synchronously, before the first await.
+  const items = [...e.dataTransfer.items].filter((i) => i.kind === 'file');
+  const entries = items.map((i) => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null));
+  const plainFiles = [...e.dataTransfer.files];
+  const title = $('#dropTitle');
+  title.textContent = 'Reading…';
+  try {
+    if (entries.length && entries.every(Boolean)) {
+      for (const entry of entries) await walkEntry(entry, '');
+    } else {
+      for (const f of plainFiles) stageFile(f, f.name);
+    }
+  } catch (err) {
+    toast(`Couldn't read some of the dropped items: ${err.message || err}`, 'error');
+  } finally {
+    title.textContent = 'Drop files or folders here';
+    renderStaged();
+  }
+});
+
+async function walkEntry(entry, prefix) {
+  const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+  if (entry.isFile) {
+    const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+    stageFile(file, rel);
+  } else if (entry.isDirectory) {
+    const reader = entry.createReader();
+    const children = [];
+    for (;;) {
+      const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+      if (!batch.length) break;
+      children.push(...batch);
+    }
+    if (!children.length) { stagedDirs.add(rel); stageVersion++; }
+    for (const c of children) await walkEntry(c, rel);
+  }
+}
+
+function stagedGroups() {
+  if (DESKTOP) return [...stagedPaths.values()].map((g) => ({ ...g, key: g.path }));
+  const groups = new Map();
+  const group = (top) => {
+    if (!groups.has(top)) groups.set(top, { key: top, name: top, isDir: false, files: 0, bytes: 0 });
+    return groups.get(top);
+  };
+  for (const [p, f] of staged) {
+    const parts = p.split('/');
+    const g = group(parts[0]);
+    g.files++; g.bytes += f.size;
+    if (parts.length > 1) g.isDir = true;
+  }
+  for (const d of stagedDirs) group(d.split('/')[0]).isDir = true;
+  return [...groups.values()];
+}
+
+function removeGroup(key) {
+  stagedPaths.delete(key);
+  for (const p of [...staged.keys()]) if (p === key || p.startsWith(`${key}/`)) staged.delete(p);
+  for (const d of [...stagedDirs]) if (d === key || d.startsWith(`${key}/`)) stagedDirs.delete(d);
+  stageVersion++;
+  renderStaged();
+}
+
+function clearStaged() { staged.clear(); stagedDirs.clear(); stagedPaths.clear(); stageVersion++; renderStaged(); }
+$('#clearStaged').onclick = clearStaged;
+
+function renderStaged() {
+  const groups = stagedGroups();
+  const any = groups.length > 0;
+  $('#staged').hidden = !any;
+  $('#sendPanel').classList.toggle('compact', any);
+  $('#dropTitle').textContent = any ? 'Add more files or folders' : 'Drop files or folders here';
+  if (!any) return;
+  let files = 0, bytes = 0;
+  for (const g of groups) { files += g.files; bytes += g.bytes; }
+  $('#stagedSummary').textContent = groups.length === 1 ? groups[0].name : plural(groups.length, 'item');
+  $('#stagedSize').textContent = `${plural(files, 'file')} · ${fmtBytes(bytes)}`;
+  $('#stagedList').replaceChildren(...groups.map((g) => h('li', {},
+    h('span', { class: 'item-icon', html: g.isDir ? ICON.folder : ICON.file }),
+    h('span', { class: 'item-name', text: g.name, title: g.name }),
+    h('span', { class: 'item-meta', text: g.isDir ? `${plural(g.files, 'file')} · ${fmtBytes(g.bytes)}` : fmtBytes(g.bytes) }),
+    h('button', { class: 'quiet', title: 'Remove', 'aria-label': `Remove ${g.name}`, html: ICON.x, onclick: () => removeGroup(g.key) }))));
+  const peer = state.peers.find((p) => p.id === state.selectedPeer);
+  const btn = $('#sendBtn');
+  btn.disabled = !peer;
+  btn.textContent = peer ? `Send to ${peer.name}` : 'Send';
+  $('#sendHint').textContent = peer ? '' : (state.peers.length ? 'Pick a device on the left' : 'Waiting for another computer to appear…');
+}
+
+// ------------------------------------------------------------ sending
+
+$('#sendBtn').onclick = async () => {
+  const peer = state.peers.find((p) => p.id === state.selectedPeer);
+  if (!peer) return;
+  if (DESKTOP) return sendDesktop(peer);
+  const entries = [...staged].map(([path, file]) => ({ path, file }));
+  const dirs = [...stagedDirs];
+  if (!entries.length && !dirs.length) return;
+  // Clear the list right away (the transfer card takes over); put it back if the send doesn't go ahead.
+  clearStaged();
+  const version = stageVersion;
+  const restore = () => {
+    if (stageVersion !== version) return; // user already picked something else
+    for (const e of entries) staged.set(e.path, e.file);
+    for (const d of dirs) stagedDirs.add(d);
+    stageVersion++;
+    renderStaged();
+  };
+  let t;
+  try {
+    t = await api('/api/send', { json: { peerId: peer.id, items: entries.map((e) => ({ path: e.path, size: e.file.size })), dirs } });
+  } catch (err) {
+    toast(err.message, 'error');
+    restore();
+    return;
+  }
+  if (t.status === 'active') runUploads(t.id, entries);
+  else if (t.status !== 'cancelled') restore();
+};
+
+// Desktop app: hand the paths to the app, which reads the files from disk itself.
+async function sendDesktop(peer) {
+  const snapshot = [...stagedPaths.values()];
+  if (!snapshot.length) return;
+  clearStaged();
+  const version = stageVersion;
+  const restore = () => {
+    if (stageVersion !== version) return;
+    for (const g of snapshot) stagedPaths.set(g.path, g);
+    stageVersion++;
+    renderStaged();
+  };
+  let t;
+  try {
+    t = await window.filehop.sendPaths(peer.id, snapshot.map((g) => g.path));
+  } catch (err) {
+    toast(ipcMessage(err), 'error');
+    restore();
+    return;
+  }
+  if (t.status !== 'active' && t.status !== 'cancelled') restore();
+}
+
+// A browser opens at most 6 connections to FileHop. Cap uploads across *all* sends so one is
+// always left for the live updates and for buttons like Cancel.
+const MAX_UPLOADS = 4;
+let uploadsRunning = 0;
+const uploadQueue = [];
+async function withUploadSlot(fn) {
+  while (uploadsRunning >= MAX_UPLOADS) await new Promise((resolve) => uploadQueue.push(resolve));
+  uploadsRunning++;
+  try { return await fn(); } finally {
+    uploadsRunning--;
+    const next = uploadQueue.shift();
+    if (next) next();
+  }
+}
+
+async function runUploads(id, entries) {
+  const job = { stopped: false };
+  uploads.set(id, job);
+  let next = 0;
+  let fatal = null;
+  const stillActive = async () => {
+    try { return (await api(`/api/transfers/${id}?probe=1`)).status === 'active'; } catch { return false; }
+  };
+  const worker = async () => {
+    while (!fatal && !job.stopped && next < entries.length) {
+      const i = next++;
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await withUploadSlot(() => (job.stopped ? null : api(`/api/transfers/${id}/files/${i}`, { method: 'PUT', body: entries[i].file })));
+          break;
+        } catch (err) {
+          if (job.stopped || !(await stillActive())) { job.stopped = true; return; }
+          if (attempt >= 3) { fatal = { err, path: entries[i].path }; return; }
+          await sleep(700 * attempt);
+        }
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, entries.length) }, worker));
+  uploads.delete(id);
+  if (job.stopped) return;
+  if (fatal) {
+    await api(`/api/transfers/${id}/fail`, { json: { error: `Couldn't send ${fatal.path}: ${fatal.err.message}` } }).catch(() => {});
+    return;
+  }
+  try { await api(`/api/transfers/${id}/finish`, { json: {} }); } catch (err) { toast(err.message, 'error'); }
+}
+
+window.addEventListener('beforeunload', (e) => {
+  if (uploads.size) { e.preventDefault(); e.returnValue = ''; }
+});
+
+// ------------------------------------------------------------ transfers list
+
+function trackSpeed(t) {
+  if (t.status !== 'active') { speeds.delete(t.id); return; }
+  const now = performance.now();
+  const s = speeds.get(t.id) || [];
+  s.push({ t: now, b: t.bytesDone });
+  while (s.length > 2 && now - s[0].t > 4000) s.shift();
+  speeds.set(t.id, s);
+}
+function speedOf(id) {
+  const s = speeds.get(id);
+  if (!s || s.length < 2) return null;
+  const a = s[0], b = s[s.length - 1];
+  if (b.t - a.t < 500) return null;
+  return Math.max(0, (b.b - a.b) / ((b.t - a.t) / 1000));
+}
+
+const BAD = new Set(['failed', 'declined', 'expired', 'cancelled']);
+const FINAL = new Set(['done', ...BAD]);
+
+function describe(t) {
+  const who = t.peerName;
+  const out = t.direction === 'out';
+  switch (t.status) {
+    case 'waiting': return `Waiting for ${who} to accept…`;
+    case 'incoming': return 'Waiting for you to accept';
+    case 'active': {
+      const sp = speedOf(t.id);
+      const left = sp ? (t.totalBytes - t.bytesDone) / sp : NaN;
+      return [`${fmtBytes(t.bytesDone)} of ${fmtBytes(t.totalBytes)}`, sp ? `${fmtBytes(sp)}/s` : '', sp && left > 0 ? `${fmtDuration(left)} left` : '']
+        .filter(Boolean).join(' · ');
+    }
+    case 'done': return out ? `Sent ${plural(t.fileCount, 'file')} · ${fmtBytes(t.totalBytes)}` : `Saved in ${t.saveDir}`;
+    case 'declined': return out ? `${who} declined` : 'You declined';
+    case 'expired': return out ? `${who} didn't answer` : 'Not answered in time';
+    case 'cancelled': return t.error || 'Cancelled';
+    case 'failed': return t.error || 'Failed';
+    default: return t.status;
+  }
+}
+
+function renderTransfer(t) {
+  const list = $('#transferList');
+  let el = list.querySelector(`.xfer[data-id="${t.id}"]`);
+  if (!el) {
+    el = h('div', { class: 'xfer', 'data-id': t.id },
+      h('div', { class: 'xfer-icon' }),
+      h('div', { class: 'xfer-main' },
+        h('div', { class: 'xfer-top' }, h('span', { class: 'xfer-title' }), h('span', { class: 'xfer-actions' })),
+        h('div', { class: 'xfer-sub' }),
+        h('div', { class: 'bar' }, h('div')),
+        h('div', { class: 'xfer-status' }, h('span', { class: 'left' }), h('span', { class: 'right' }))));
+    // Newest first.
+    const later = [...list.children].find((c) => (state.transfers.get(c.dataset.id)?.createdAt || 0) < t.createdAt);
+    list.insertBefore(el, later || null);
+  }
+  const visual = t.status === 'done' ? 'done' : BAD.has(t.status) ? 'bad' : t.status === 'active' ? 'active' : 'idle';
+  el.dataset.state = visual;
+  el.classList.toggle('incoming', t.status === 'incoming');
+  const iconHtml = visual === 'done' ? ICON.check : visual === 'bad' ? ICON.alert : t.direction === 'out' ? ICON.up : ICON.down;
+  const iconEl = el.querySelector('.xfer-icon');
+  if (iconEl.dataset.k !== iconHtml) { iconEl.innerHTML = iconHtml; iconEl.dataset.k = iconHtml; }
+  el.querySelector('.xfer-title').textContent = t.label;
+  el.querySelector('.xfer-title').title = t.topNames.join('\n') + (t.topCount > t.topNames.length ? '\n…' : '');
+  el.querySelector('.xfer-sub').textContent =
+    `${t.direction === 'out' ? 'To' : 'From'} ${t.peerName} · ${plural(t.fileCount, 'file')} · ${fmtBytes(t.totalBytes)}`;
+  const pct = t.status === 'done' ? 100 : t.totalBytes ? (t.bytesDone / t.totalBytes) * 100 : 0;
+  el.querySelector('.bar').hidden = !(t.status === 'active' || t.status === 'done' || (BAD.has(t.status) && t.bytesDone > 0));
+  el.querySelector('.bar > div').style.width = `${pct.toFixed(2)}%`;
+  el.querySelector('.xfer-status .left').textContent = describe(t);
+  el.querySelector('.xfer-status .right').textContent =
+    t.status === 'active' && t.fileCount > 1 ? `${t.filesDone.toLocaleString()} / ${t.fileCount.toLocaleString()} files` : '';
+
+  const actionsKey = `${t.status}:${t.direction}`;
+  const actions = el.querySelector('.xfer-actions');
+  if (actions.dataset.k !== actionsKey) {
+    actions.dataset.k = actionsKey;
+    const act = (label, fn, cls) => h('button', { class: cls || '', text: label, onclick: fn });
+    const kids = [];
+    if (t.status === 'incoming') {
+      kids.push(act('Decline', () => answerOffer(t.id, 'decline')), act('Accept', () => answerOffer(t.id, 'accept'), 'primary'));
+    } else if (t.status === 'waiting' || t.status === 'active') {
+      kids.push(act('Cancel', () => cancelTransfer(t.id), 'danger'));
+    } else {
+      if (t.canOpen) kids.push(act('Show in folder', () => api(`/api/transfers/${t.id}/open`, { json: {} }).catch((e) => toast(e.message, 'error'))));
+      kids.push(h('button', { class: 'quiet', title: 'Remove from list', 'aria-label': 'Remove from list', html: ICON.x,
+        onclick: () => api(`/api/transfers/${t.id}/dismiss`, { json: {} }).catch((e) => toast(e.message, 'error')) }));
+    }
+    actions.replaceChildren(...kids);
+  }
+}
+
+function renderTransfersMeta() {
+  $('#transferEmpty').hidden = state.transfers.size > 0;
+  $('#clearDone').hidden = ![...state.transfers.values()].some((t) => FINAL.has(t.status));
+  document.title = titleText();
+}
+function titleText() {
+  const pending = [...state.transfers.values()].filter((t) => t.status === 'incoming').length;
+  return pending ? `(${pending}) Incoming · FileHop` : 'FileHop';
+}
+$('#clearDone').onclick = () => api('/api/transfers/clear', { json: {} }).catch((e) => toast(e.message, 'error'));
+
+async function cancelTransfer(id) {
+  const job = uploads.get(id);
+  if (job) job.stopped = true;
+  try { await api(`/api/transfers/${id}/cancel`, { json: {} }); } catch (e) { toast(e.message, 'error'); }
+}
+
+// Refresh speed / time-left text even between server updates.
+setInterval(() => {
+  for (const t of state.transfers.values()) if (t.status === 'active') renderTransfer(t);
+}, 1000);
+
+// ------------------------------------------------------------ incoming requests
+
+let shownOffer = null;
+function maybeShowOffer() {
+  const dlg = $('#offerDlg');
+  if (shownOffer) {
+    const t = state.transfers.get(shownOffer);
+    if (t && t.status === 'incoming') return;
+    shownOffer = null;
+    if (dlg.open) dlg.close();
+  }
+  const next = [...state.transfers.values()]
+    .filter((t) => t.status === 'incoming' && !laterOffers.has(t.id) && !answeredOffers.has(t.id))
+    .sort((a, b) => a.createdAt - b.createdAt)[0];
+  if (!next) return;
+  shownOffer = next.id;
+  $('#offerTitle').textContent = `${next.peerName} wants to send you ${next.topCount === 1 ? (next.topIsDir[0] ? 'a folder' : 'a file') : plural(next.topCount, 'item')}`;
+  $('#offerSub').textContent = `${plural(next.fileCount, 'file')} · ${fmtBytes(next.totalBytes)}${next.peerHost ? ` · from ${next.peerHost}` : ''}`;
+  const more = next.topCount - next.topNames.length;
+  const rows = next.topNames.map((n, i) => h('li', {},
+    h('span', { class: 'item-icon', html: next.topIsDir[i] ? ICON.folder : ICON.file }),
+    h('span', { class: 'item-name', text: n })));
+  if (more > 0) rows.push(h('li', { class: 'note', text: `and ${more} more` }));
+  $('#offerItems').replaceChildren(...rows);
+  $('#offerDir').textContent = next.saveDir || '';
+  const warn = $('#offerWarn');
+  if (next.freeBytes != null && next.freeBytes < next.totalBytes) {
+    warn.hidden = false;
+    warn.textContent = `There's only ${fmtBytes(next.freeBytes)} free on that drive, which isn't enough.`;
+  } else warn.hidden = true;
+  if (!dlg.open) dlg.showModal();
+  $('#offerAccept').focus();
+}
+const answeredOffers = new Set();
+async function answerOffer(id, answer) {
+  if (!id) return;
+  answeredOffers.add(id);
+  laterOffers.delete(id);
+  try { await api(`/api/transfers/${id}/${answer}`, { json: {} }); }
+  catch (e) { toast(e.message, 'error'); }
+}
+$('#offerAccept').onclick = () => { const id = shownOffer; $('#offerDlg').close(); shownOffer = null; answerOffer(id, 'accept'); };
+$('#offerDecline').onclick = () => { const id = shownOffer; $('#offerDlg').close(); shownOffer = null; answerOffer(id, 'decline'); };
+$('#offerLater').onclick = () => { $('#offerDlg').close(); };
+$('#offerDlg').addEventListener('close', () => {
+  if (shownOffer) { laterOffers.add(shownOffer); shownOffer = null; }
+  maybeShowOffer();
+});
+
+// ------------------------------------------------------------ settings
+
+const chosenTheme = () => document.querySelector('input[name="theme"]:checked')?.value || 'system';
+for (const radio of document.querySelectorAll('input[name="theme"]')) {
+  radio.addEventListener('change', () => applyTheme(chosenTheme())); // preview straight away
+}
+// Closing without saving puts the saved theme back.
+$('#settingsDlg').addEventListener('close', () => applyTheme(state.settings?.theme));
+
+$('#settingsBtn').onclick = () => {
+  $('#setName').value = state.settings?.name || '';
+  $('#setDir').value = state.settings?.receiveDir || '';
+  const current = state.settings?.theme || 'system';
+  for (const radio of document.querySelectorAll('input[name="theme"]')) radio.checked = radio.value === current;
+  $('#settingsErr').hidden = true;
+  $('#settingsInfo').textContent = state.me
+    ? `FileHop ${state.me.version} · listening on port ${state.me.port}. If the other computer can't see this one, allow FileHop through the firewall for private networks.`
+    : '';
+  $('#settingsUpdate').hidden = !DESKTOP;
+  renderUpdate(updateState);
+  $('#settingsDlg').showModal();
+};
+
+// ------------------------------------------------------------ updates (desktop app only)
+
+let updateState = { state: 'disabled' };
+function renderUpdate(s) {
+  updateState = s || updateState;
+  const u = updateState;
+  const banner = $('#updateBanner');
+  const btn = $('#updateBtn');
+  if (u.state === 'downloaded') {
+    banner.hidden = false;
+    $('#updateText').textContent = `FileHop ${u.version} is ready. It installs the next time FileHop restarts.`;
+    btn.textContent = 'Restart now';
+    btn.onclick = async () => {
+      const r = await window.filehop.installUpdate();
+      if (!r.ok) toast(r.error, 'error');
+    };
+  } else if (u.state === 'available' && u.manual) {
+    banner.hidden = false;
+    $('#updateText').textContent = `FileHop ${u.version} is available.`;
+    btn.textContent = 'Download';
+    btn.onclick = () => window.filehop.openReleases();
+  } else {
+    banner.hidden = true;
+  }
+  const text = {
+    disabled: 'Automatic updates are off in this copy.',
+    idle: 'Checks for updates automatically.',
+    checking: 'Checking for updates…',
+    current: `You have the latest version (${state.me?.version || ''}).`,
+    downloading: `Downloading FileHop ${u.version || ''}… ${u.percent || 0}%`,
+    downloaded: `FileHop ${u.version} is ready to install.`,
+    available: `FileHop ${u.version} is available to download.`,
+    error: `Couldn't check for updates${u.error ? `: ${u.error}` : ''}.`,
+  }[u.state] || '';
+  $('#settingsUpdateText').textContent = text;
+  $('#checkUpdatesBtn').disabled = u.state === 'disabled' || u.state === 'checking' || u.state === 'downloading';
+}
+$('#checkUpdatesBtn').onclick = async () => renderUpdate(await window.filehop.checkForUpdates());
+if (DESKTOP) window.filehop.onUpdate(renderUpdate);
+$('#settingsCancel').onclick = () => $('#settingsDlg').close();
+$('#setDirBrowse').onclick = async () => {
+  const p = await pickFolder();
+  if (p) $('#setDir').value = p;
+};
+$('#settingsForm').onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    state.settings = await api('/api/settings', { json: { name: $('#setName').value, receiveDir: $('#setDir').value, theme: chosenTheme() } });
+    renderMe();
+    $('#settingsDlg').close();
+    toast('Settings saved');
+  } catch (err) {
+    $('#settingsErr').textContent = err.message;
+    $('#settingsErr').hidden = false;
+  }
+};
+
+connect();
+</script>
+</body>
+</html>
