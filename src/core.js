@@ -1333,6 +1333,13 @@ function createFileHop(options = {}) {
         });
         return res.end(html);
       }
+      const devImg = req.method === 'GET' && url.pathname.match(/^\/devices\/((?:laptop|allinone|mini|studio|tower|desktop)-(?:silver|graphite))\.webp$/);
+      if (devImg) {
+        let img;
+        try { img = await fsp.readFile(path.join(__dirname, 'devices', `${devImg[1]}.webp`)); } catch { return sendJson(res, 404, { error: 'Not found' }); }
+        res.writeHead(200, { 'content-type': 'image/webp', 'cache-control': 'max-age=86400', 'content-length': img.length });
+        return res.end(img);
+      }
       if (req.method === 'GET' && url.pathname === '/devices.js') {
         res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(devicesJs);

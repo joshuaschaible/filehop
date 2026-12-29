@@ -1,6 +1,6 @@
-// FileHop's device pictures: original vector illustrations of each kind of computer, in a silver
-// finish (Macs) and a graphite finish (Windows and Linux PCs). Loaded by ui.html; they are drawn as
-// SVG so they stay sharp at any size. window.deviceArt(kind, apple) returns the markup for one.
+// FileHop's device pictures. The rendered images live in src/devices/*.webp; the vector illustrations
+// below (one per kind of computer, silver for Macs and graphite for PCs) stand in if an image can't load.
+// window.deviceArt(kind, apple) returns the markup for one device picture.
 (function () {
   const W = 160; // every picture uses a 160 x 100 canvas
   const H = 100;
@@ -125,8 +125,16 @@
   sprite.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute"><defs>${defs}${gradients}</defs>${symbols}</svg>`;
   document.body.prepend(sprite);
 
+  const drawing = (k, apple) => `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><use href="#fh-${k}-${apple ? 'silver' : 'graphite'}"/></svg>`;
+
+  // Rendered pictures (src/devices/*.webp, made with ChatGPT image generation); the drawings above
+  // stand in if one can't be loaded.
   window.deviceArt = (kind, apple) => {
     const k = kinds.includes(kind) ? kind : 'desktop';
-    return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><use href="#fh-${k}-${apple ? 'silver' : 'graphite'}"/></svg>`;
+    return `<img class="dev-img" src="/devices/${k}-${apple ? 'silver' : 'graphite'}.webp" alt="" draggable="false" data-kind="${k}" data-apple="${apple ? 1 : 0}">`;
   };
+  document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (img instanceof HTMLImageElement && img.classList.contains('dev-img')) img.outerHTML = drawing(img.dataset.kind, img.dataset.apple === '1');
+  }, true);
 }());

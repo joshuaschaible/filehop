@@ -446,6 +446,10 @@ async function main() {
     ok(res.status === 403, 'window refuses foreign Host headers (DNS rebinding)');
     res = await request(A.port, 'GET', '/devices.js', { host: `127.0.0.1:${A.port}` });
     ok(res.status === 200 && String(res.data).includes('deviceArt'), 'the window can load the device pictures');
+    const pics = await Promise.all(['laptop-silver', 'tower-graphite', 'desktop-silver'].map((n) => request(A.port, 'GET', `/devices/${n}.webp`, { host: `127.0.0.1:${A.port}` })));
+    ok(pics.every((p) => p.status === 200), 'device images are served');
+    const sneaky = await Promise.all(['/devices/..%2Fcore.js', '/devices/evil.webp', '/devices/laptop-silver.png'].map((p) => request(A.port, 'GET', p, { host: `127.0.0.1:${A.port}` })));
+    ok(sneaky.every((p) => p.status === 404), 'only the known device images can be fetched');
     res = await request(A.port, 'GET', '/peer/hello');
     ok(res.status === 200 && res.data.app === 'filehop' && !('token' in res.data), 'peer hello exposes only public info');
 

@@ -101,6 +101,7 @@ browser), which is handy on a headless Linux machine. `--help` lists its options
 | --- | --- |
 | `src/core.js` | Discovery, transfers and the local server behind the window. Node.js built-ins only. |
 | `src/ui.html` | The FileHop window (works in the desktop app and in a browser). |
+| `src/devices/` | Device pictures for the device cards (generated with ChatGPT image generation for FileHop). `src/devices.js` shows them, with drawn fallbacks. |
 | `src/cli.js` | Command-line version. |
 | `electron/` | Desktop app: window, file dialogs, notifications, automatic updates. |
 | `test/e2e.js` | End-to-end tests, including simultaneous transfers between several devices. |
