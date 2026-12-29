@@ -91,19 +91,20 @@
   .banner.info button { padding: 4px 12px; }
   .banner .grow { flex: 1; }
 
-  main { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; padding: 16px 20px 20px; min-height: 0; }
+  main { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; padding: 16px 20px 20px; min-height: 0; overflow-y: auto; }
+  /* Panels never shrink below a usable height; if the window is smaller than that, the page scrolls. */
   .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
   .panel-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; }
   .panel-head h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .panel-head .spacer { flex: 1; }
 
   /* devices */
-  aside { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
-  .devices { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  aside { display: flex; flex-direction: column; gap: 16px; }
+  .devices { display: flex; flex-direction: column; min-height: 250px; flex: 1; }
   .scanning { display: inline-flex; align-items: center; gap: 6px; color: var(--faint); font-size: 12px; }
   .scanning i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
-  #peerList { overflow: auto; padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
+  #peerList { flex: 1; min-height: 0; overflow: auto; padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
   .peer {
     display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; padding: 9px 10px;
     border: 1px solid transparent; background: transparent; border-radius: 10px;
@@ -149,7 +150,7 @@
   .row { display: flex; gap: 6px; flex-wrap: wrap; }
 
   /* send area */
-  .content { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 16px; min-height: 0; }
+  .content { display: grid; grid-template-rows: auto minmax(260px, 1fr); gap: 16px; }
   .send { padding: 14px; display: grid; gap: 12px; }
   .drop {
     border: 1.5px dashed var(--border); border-radius: 10px; padding: 26px 16px; text-align: center;
@@ -239,8 +240,9 @@
   .addr-row { display: flex; align-items: center; gap: 6px; }
   .addr-row code { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   /* Fixed size, so swapping the copy icon for the check mark can't change the layout. */
-  .copy-btn { color: var(--muted); }
-  .copy-btn svg { width: 15px; height: 15px; }
+  .copy-btn, .edit-btn { color: var(--muted); }
+  .copy-btn svg, .edit-btn svg { width: 15px; height: 15px; }
+  .name-value { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .copy-btn.copied { color: var(--ok); border-color: var(--ok); }
 
   #toast {
@@ -251,9 +253,10 @@
   #toast.show { opacity: 1; transform: translateX(-50%); }
   #toast.error { background: var(--err); color: #fff; }
 
+  /* Narrow window: one column, each panel at its natural height, the whole page scrolls. */
   @media (max-width: 760px) {
-    main { grid-template-columns: 1fr; overflow: auto; }
-    aside .devices { max-height: 300px; }
+    main { grid-template-columns: minmax(0, 1fr); align-content: start; }
+    .devices { flex: none; min-height: 220px; }
   }
 </style>
 </head>
@@ -300,6 +303,12 @@
       <section class="panel" aria-labelledby="thisPcTitle">
         <div class="panel-head"><h2 id="thisPcTitle">This computer</h2></div>
         <div class="this-pc">
+          <div class="kv"><span>Name</span>
+            <div class="addr-row">
+              <span class="name-value" id="meNameRow">…</span>
+              <button class="icon-btn small edit-btn" id="editNameBtn" title="Change name" aria-label="Change this computer's name"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+            </div>
+          </div>
           <div class="kv"><span>Address</span><div id="meAddr">…</div></div>
           <div class="kv"><span>Received files go to</span><div><code id="meDir">…</code></div></div>
           <div class="row">
@@ -550,6 +559,8 @@ $('#reloadBtn').onclick = () => location.reload();
 function renderMe() {
   if (!state.me) return;
   $('#meName').textContent = state.settings?.name || state.me.name;
+  $('#meNameRow').textContent = state.settings?.name || state.me.name;
+  $('#meNameRow').title = $('#meNameRow').textContent;
   const addrs = state.me.addresses.slice(0, 2).map((a) => (state.me.port === 48620 ? a : `${a}:${state.me.port}`));
   const box = $('#meAddr');
   if (box.dataset.k !== addrs.join(',')) {
@@ -1084,7 +1095,11 @@ for (const radio of document.querySelectorAll('input[name="theme"]')) {
 // Closing without saving puts the saved theme back.
 $('#settingsDlg').addEventListener('close', () => applyTheme(state.settings?.theme));
 
-$('#settingsBtn').onclick = () => {
+$('#settingsBtn').onclick = () => openSettings();
+// The pencil next to the name opens Settings with the name selected, ready to type over.
+$('#editNameBtn').onclick = () => openSettings({ focusName: true });
+
+function openSettings({ focusName = false } = {}) {
   $('#setName').value = state.settings?.name || '';
   $('#setDir').value = state.settings?.receiveDir || '';
   const current = state.settings?.theme || 'system';
@@ -1096,7 +1111,8 @@ $('#settingsBtn').onclick = () => {
   $('#settingsUpdate').hidden = !DESKTOP;
   renderUpdate(updateState);
   $('#settingsDlg').showModal();
-};
+  if (focusName) { $('#setName').focus(); $('#setName').select(); }
+}
 
 // ------------------------------------------------------------ updates (desktop app only)
 
