@@ -219,7 +219,8 @@ function setupUpdater() {
   // AppImages, so elsewhere FileHop says an update is out and links to the download instead.
   const manual = process.platform === 'darwin' || (process.platform === 'linux' && !process.env.APPIMAGE);
   autoUpdater.autoDownload = !manual;
-  autoUpdater.autoInstallOnAppQuit = true;
+  // In a smoke test nothing may be installed: app.exit() still fires the updater's install-on-quit.
+  autoUpdater.autoInstallOnAppQuit = !SMOKE;
   if (process.env.FILEHOP_UPDATE_LOG) {
     const line = (lvl) => (msg) => fs.appendFileSync(process.env.FILEHOP_UPDATE_LOG, `[${lvl}] ${msg}\n`);
     autoUpdater.logger = { info: line('info'), warn: line('warn'), error: line('error'), debug: line('debug') };
@@ -261,7 +262,7 @@ async function runSmoke() {
     }
     if (process.env.FILEHOP_UPDATE_LOG) {
       // Wait for the update check (and download) to finish, then report. Nothing is installed:
-      // app.exit() below skips the "install on quit" step.
+      // install-on-quit is switched off in smoke tests (see setupUpdater).
       checkForUpdates();
       const end = Date.now() + 240_000;
       while (Date.now() < end && !['downloaded', 'current', 'error', 'available', 'disabled'].includes(updateState.state)) {
