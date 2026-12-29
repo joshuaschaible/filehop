@@ -1,0 +1,44 @@
+# On a real Mac: build an old copy of FileHop (version 0.0.1), let it update itself to the latest
+# release with FileHop's own Mac updater, and check the app was replaced by that version.
+# Start it from the Actions tab (or: gh workflow run mac-update-test.yml).
+name: Mac self-update test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  mac-update:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build an old version (0.0.1)
+        run: npx electron-builder --mac dir --arm64 --publish never --config.extraMetadata.version=0.0.1
+      - name: Let it update itself to the latest release
+        run: |
+          set -u
+          mkdir -p "$RUNNER_TEMP/Apps" "$RUNNER_TEMP/data"
+          cp -R dist/mac-arm64/FileHop.app "$RUNNER_TEMP/Apps/"
+          APP="$RUNNER_TEMP/Apps/FileHop.app"
+          version() { plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist" 2>/dev/null || echo missing; }
+          latest=$(curl -sL "https://github.com/${{ github.repository }}/releases/latest/download/latest-mac.yml" | sed -n 's/^version: //p')
+          echo "installed before: $(version)   latest release: $latest"
+
+          # Hidden smoke run: checks for updates, downloads and verifies, then starts the install as it exits.
+          FILEHOP_SMOKE="$RUNNER_TEMP/smoke.png" FILEHOP_UPDATE_LOG="$RUNNER_TEMP/update.log" FILEHOP_UPDATE_TEST_INSTALL=1 \
+          FILEHOP_BIND=127.0.0.1 FILEHOP_DATA_DIR="$RUNNER_TEMP/data" \
+            "$APP/Contents/MacOS/FileHop" || true
+          echo "--- report"; cat "$RUNNER_TEMP/smoke.png.json" || true
+          echo "--- updater log"; cat "$RUNNER_TEMP/update.log" || true
+
+          now=missing
+          for i in $(seq 1 30); do now=$(version); [ "$now" = "$latest" ] && break; sleep 2; done
+          echo "installed after: $now"
+          test "$now" = "$latest"
+          test ! -e "$APP.previous"
+          codesign --verify --deep "$APP"
+          echo "FileHop updated itself from 0.0.1 to $latest"

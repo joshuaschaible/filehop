@@ -9,7 +9,8 @@ const { createFileHop } = require('../src/core');
 
 // Packaging strips package.json's "build" section, so only rely on fields that survive it.
 const APP_ID = 'com.filehop.app'; // must match build.appId in package.json
-const RELEASES_URL = `${String(pkg.homepage || 'https://github.com').replace(/\/$/, '')}/releases/latest`;
+const RELEASES = `${String(pkg.homepage || 'https://github.com').replace(/\/$/, '')}/releases`;
+const RELEASES_URL = `${RELEASES}/latest`;
 const ICON = path.join(__dirname, '..', 'build', 'icon.png');
 // FILEHOP_SMOKE=<file.png>: open the window hidden, capture it, report what loaded, and quit (used by tests).
 const SMOKE = process.env.FILEHOP_SMOKE || null;
@@ -23,9 +24,14 @@ let core = null;
 let win = null;
 let quitConfirmed = false;
 let autoUpdater = null;
+let macUpdater = null; // macOS: FileHop's own updater (see mac-updater.js)
 const updateState = { state: 'idle', version: null, percent: 0, manual: false, error: null };
 
-if (!app.requestSingleInstanceLock()) {
+// A test run must never touch a FileHop the user has open: give it its own app data and skip the
+// one-copy-at-a-time check (which would otherwise bring the user's window to the front).
+if (SMOKE) app.setPath('userData', path.join(require('node:os').tmpdir(), `filehop-smoke-${process.pid}`));
+
+if (!SMOKE && !app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => showWindow());
@@ -186,10 +192,16 @@ function registerIpc() {
   handle('update-status', () => ({ ...updateState }));
   handle('check-for-updates', () => { checkForUpdates(); return { ...updateState }; });
   handle('install-update', () => {
-    if (updateState.state !== 'downloaded' || !autoUpdater) return { ok: false, error: 'No update is ready yet' };
+    const ready = macUpdater ? Boolean(macUpdater.ready) : Boolean(autoUpdater) && updateState.state === 'downloaded';
+    if (!ready) return { ok: false, error: 'No update is ready yet' };
     if (core.isBusy()) return { ok: false, error: 'Wait until your transfers finish, then restart.' };
     quitConfirmed = true;
-    setImmediate(() => autoUpdater.quitAndInstall());
+    if (macUpdater) {
+      macUpdater.install({ relaunch: true });
+      setImmediate(() => app.quit());
+    } else {
+      setImmediate(() => autoUpdater.quitAndInstall());
+    }
     return { ok: true };
   });
   handle('open-releases', () => shell.openExternal(RELEASES_URL));
@@ -203,21 +215,37 @@ function sendUpdate(patch) {
 }
 
 function checkForUpdates() {
+  if (macUpdater) { macUpdater.check(); return; }
   if (!autoUpdater) return;
   autoUpdater.checkForUpdates().catch(() => { /* reported through the 'error' event */ });
 }
 
 function setupUpdater() {
   if (!app.isPackaged || process.env.FILEHOP_NO_UPDATE) { updateState.state = 'disabled'; return; }
+  if (process.platform === 'darwin') {
+    // Apple only lets apps signed with a paid certificate use its update mechanism, so on a Mac
+    // FileHop downloads, checks and swaps in new versions itself.
+    const { MacUpdater } = require('./mac-updater');
+    const logFile = process.env.FILEHOP_UPDATE_LOG;
+    macUpdater = new MacUpdater({
+      releases: RELEASES,
+      onState: sendUpdate,
+      log: (m) => { if (logFile) fs.appendFileSync(logFile, `[mac] ${m}\n`); },
+    });
+    // Installs the downloaded version when FileHop quits, like the Windows updater does.
+    app.on('will-quit', () => { if (macUpdater.ready && !SMOKE) macUpdater.install({ relaunch: false }); });
+    setTimeout(checkForUpdates, 8_000);
+    setInterval(checkForUpdates, 4 * 60 * 60 * 1000);
+    return;
+  }
   try {
     ({ autoUpdater } = require('electron-updater'));
   } catch {
     updateState.state = 'disabled';
     return;
   }
-  // macOS only installs updates for apps signed with a paid Apple certificate, and Linux only for
-  // AppImages, so elsewhere FileHop says an update is out and links to the download instead.
-  const manual = process.platform === 'darwin' || (process.platform === 'linux' && !process.env.APPIMAGE);
+  // Linux only installs updates for AppImages; other Linux installs get a link to the download instead.
+  const manual = process.platform === 'linux' && !process.env.APPIMAGE;
   autoUpdater.autoDownload = !manual;
   // In a smoke test nothing may be installed: app.exit() still fires the updater's install-on-quit.
   autoUpdater.autoInstallOnAppQuit = !SMOKE;
@@ -270,6 +298,8 @@ async function runSmoke() {
       }
       report.update = { ...updateState };
       report.bannerShown = await win.webContents.executeJavaScript('!document.querySelector("#updateBanner").hidden');
+      // Mac update test only (CI): actually install what was downloaded once this process exits.
+      if (process.env.FILEHOP_UPDATE_TEST_INSTALL && macUpdater && macUpdater.ready) report.installStarted = macUpdater.install({ relaunch: false });
     }
     if (process.env.FILEHOP_SMOKE_THEME) {
       await win.webContents.executeJavaScript(`api('/api/settings', { json: { theme: ${JSON.stringify(process.env.FILEHOP_SMOKE_THEME)} } }).then((s) => { state.settings = s; renderMe(); })`);

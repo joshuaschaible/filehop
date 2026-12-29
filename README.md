@@ -43,8 +43,10 @@ FileHop checks this repository's Releases when it starts and every 4 hours.
 
 - **Windows and Linux (AppImage):** the new version downloads in the background. A banner offers
   **Restart now**; otherwise it installs the next time FileHop is closed.
-- **Mac:** a banner says a new version is out, with a **Download** button. macOS only lets apps
-  replace themselves if they're signed with a paid Apple certificate, so you install it like the first time.
+- **Mac:** the same, using FileHop's own updater (macOS's built-in one needs a paid Apple certificate).
+  FileHop downloads the new version, checks it against the published checksum and signature, and swaps
+  it in when you restart or quit. This needs FileHop to be in your Applications folder; if it isn't, a
+  banner offers the download instead. (Copies older than 1.0.5 need one manual update to get this.)
 
 ### Publishing a new version
 
