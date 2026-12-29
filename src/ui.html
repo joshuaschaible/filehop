@@ -35,6 +35,14 @@
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
+  /* Behave like an app, not a web page: labels, headings and buttons can't be selected.
+     Text worth copying stays selectable: text boxes, addresses and paths, and error messages. */
+  body { -webkit-user-select: none; user-select: none; cursor: default; }
+  input, textarea, code, .errbox, .warnbox, .xfer[data-state=bad] .xfer-status .left {
+    -webkit-user-select: text; user-select: text; cursor: auto;
+  }
+  input, textarea { cursor: text; }
+  img, svg { -webkit-user-drag: none; }
   html, body { height: 100%; margin: 0; }
   body {
     font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
@@ -107,8 +115,27 @@
   .peer-meta { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .peer .forget { visibility: hidden; }
   .peer:hover .forget { visibility: visible; }
-  .empty { color: var(--muted); padding: 10px 16px 14px; font-size: 13px; }
-  .empty b { color: var(--text); font-weight: 600; }
+  /* Empty states: a soft round badge with an icon, a short title and one line of help, centred in the panel. */
+  .empty-state {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; gap: 4px; padding: 24px 28px 36px; color: var(--muted);
+  }
+  .es-art {
+    position: relative; width: 56px; height: 56px; margin-bottom: 12px; border-radius: 50%;
+    display: grid; place-items: center; background: var(--accent-soft); color: var(--accent);
+  }
+  .es-art svg { width: 24px; height: 24px; display: block; }
+  .es-title { color: var(--text); font-weight: 600; font-size: 14px; }
+  .es-text { font-size: 13px; line-height: 1.5; max-width: 250px; }
+  /* Gentle "searching" ripples around the badge. */
+  .es-art.pulse::before, .es-art.pulse::after {
+    content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--accent);
+    opacity: 0; animation: es-ripple 2.8s ease-out infinite;
+  }
+  .es-art.pulse::after { animation-delay: 1.4s; }
+  @keyframes es-ripple { 0% { transform: scale(1); opacity: .35; } 100% { transform: scale(1.9); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .es-art.pulse::before, .es-art.pulse::after { animation: none; } }
+  #peerList:empty, #transferList:empty { display: none; }
   .add-peer { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--border); margin-top: auto; }
   .add-peer input { font-size: 13px; padding: 6px 9px; }
 
@@ -126,7 +153,9 @@
     border: 1.5px dashed var(--border); border-radius: 10px; padding: 26px 16px; text-align: center;
     display: grid; gap: 10px; justify-items: center; background: var(--panel-2); transition: border-color .15s, background .15s;
   }
-  .drop .drop-icon { color: var(--accent); }
+  .drop .drop-icon { color: var(--accent); display: grid; }
+  .drop .drop-icon svg { width: 26px; height: 26px; }
+  .send.compact .drop .drop-icon svg { width: 22px; height: 22px; }
   .drop-title { font-size: 15px; font-weight: 600; }
   .drop-sub { color: var(--muted); font-size: 13px; margin-top: -6px; }
   body.dragging .drop { border-color: var(--accent); background: var(--accent-soft); }
@@ -150,7 +179,7 @@
 
   /* transfers */
   .transfers { display: flex; flex-direction: column; min-height: 0; }
-  #transferList { overflow: auto; padding: 4px 14px 14px; display: grid; gap: 8px; align-content: start; }
+  #transferList { flex: 1; min-height: 0; overflow: auto; padding: 4px 14px 14px; display: grid; gap: 8px; align-content: start; }
   .xfer { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
   .xfer.incoming { border-color: var(--accent); background: var(--accent-soft); }
   .xfer-icon { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); }
@@ -255,9 +284,10 @@
           <span class="scanning"><i></i>Searching</span>
         </div>
         <div id="peerList" role="radiogroup" aria-labelledby="devicesTitle"></div>
-        <div class="empty" id="peerEmpty">
-          No devices yet. Open <b>FileHop</b> on the other computer and it will show up here.
-          Both computers need to be on the same network.
+        <div class="empty-state" id="peerEmpty">
+          <div class="es-art pulse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+          <div class="es-title">Looking for computers…</div>
+          <div class="es-text">Open FileHop on another computer on this network and it'll show up here.</div>
         </div>
         <form class="add-peer" id="addPeerForm" autocomplete="off">
           <input type="text" id="addPeerInput" placeholder="Not showing? Add by IP" aria-label="IP address of the other computer">
@@ -309,7 +339,11 @@
           <button class="quiet" id="clearDone" hidden>Clear finished</button>
         </div>
         <div id="transferList"></div>
-        <div class="empty" id="transferEmpty">Nothing sent or received yet.</div>
+        <div class="empty-state" id="transferEmpty">
+          <div class="es-art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19V5M3.5 8.5 7 5l3.5 3.5"/><path d="M17 5v14M13.5 15.5 17 19l3.5-3.5"/></svg></div>
+          <div class="es-title">No transfers yet</div>
+          <div class="es-text">Files you send or receive will show up here, with their progress.</div>
+        </div>
       </section>
     </section>
   </main>
