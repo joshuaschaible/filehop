@@ -1,7 +1,7 @@
 {
   "name": "filehop",
   "productName": "FileHop",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Send files and folders between computers on the same network. No cloud, no accounts.",
   "private": true,
   "main": "electron/main.js",
