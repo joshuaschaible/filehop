@@ -223,6 +223,16 @@ async function main() {
     ok(seen, 'all three devices discover each other via UDP announcements');
     const peerB = A.state().peers.find((p) => p.id === B.id);
     ok(peerB && peerB.name === 'Test B' && peerB.port === B.port, 'discovered device has the right name and port');
+    const KINDS = ['laptop', 'allinone', 'mini', 'studio', 'tower', 'desktop'];
+    const shared = await waitFor(() => {
+      const p = B.state().peers.find((x) => x.id === A.id);
+      return p && p.device && KINDS.includes(p.device.kind) ? p.device : null;
+    }, 30000, 100);
+    ok(shared, `each computer tells the others what kind of machine it is (${JSON.stringify(shared)})`);
+    const { cleanDevice } = require('../src/core');
+    const odd = cleanDevice({ kind: 'laptop', model: 'x'.repeat(200), apple: 'yes' });
+    ok(cleanDevice({ kind: 'spaceship' }) === null && cleanDevice('laptop') === null && odd.model.length <= 48 && odd.apple === false,
+      'device info from another computer is checked before it is used');
 
     // ---------- source content
     const SRC = path.join(ROOT, 'src');
@@ -434,6 +444,8 @@ async function main() {
     ok(res.status === 403, 'local API without the window token is refused');
     res = await request(A.port, 'GET', '/', { host: 'evil.example:48800' });
     ok(res.status === 403, 'window refuses foreign Host headers (DNS rebinding)');
+    res = await request(A.port, 'GET', '/devices.js', { host: `127.0.0.1:${A.port}` });
+    ok(res.status === 200 && String(res.data).includes('deviceArt'), 'the window can load the device pictures');
     res = await request(A.port, 'GET', '/peer/hello');
     ok(res.status === 200 && res.data.app === 'filehop' && !('token' in res.data), 'peer hello exposes only public info');
 

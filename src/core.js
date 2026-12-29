@@ -283,6 +283,74 @@ async function collectPaths(paths) {
   return out;
 }
 
+// ---- what kind of computer this is (shown to the others as a picture of that kind of machine)
+
+const DEVICE_KINDS = new Set(['laptop', 'allinone', 'mini', 'studio', 'tower', 'desktop']);
+
+// Only accept a well-formed device description from another computer.
+function cleanDevice(d) {
+  if (!d || typeof d !== 'object' || !DEVICE_KINDS.has(d.kind)) return null;
+  return { kind: d.kind, model: cleanName(String(d.model || '')).slice(0, 48), apple: d.apple === true };
+}
+
+const JUNK_MODEL = /to be filled|system product name|system manufacturer|default string|o\.?e\.?m|not applicable|not specified|^none$|^x+$|^\s*$/i;
+const MAKERS = [[/asustek|^asus/i, 'ASUS'], [/micro-?star/i, 'MSI'], [/hewlett|^hp\b/i, 'HP'], [/lenovo/i, 'Lenovo'],
+  [/dell/i, 'Dell'], [/acer/i, 'Acer'], [/gigabyte/i, 'Gigabyte'], [/microsoft/i, 'Microsoft'], [/samsung/i, 'Samsung'],
+  [/razer/i, 'Razer'], [/framework/i, 'Framework'], [/intel/i, 'Intel'], [/apple/i, 'Apple']];
+
+function modelName(maker, model) {
+  maker = String(maker || '').trim();
+  model = String(model || '').trim();
+  if (JUNK_MODEL.test(model)) model = '';
+  if (JUNK_MODEL.test(maker)) maker = '';
+  const short = (MAKERS.find(([re]) => re.test(maker)) || [null, maker.replace(/,?\s*(inc\.?|corporation|corp\.?|co\.?,?\s*ltd\.?|ltd\.?|gmbh|limited)$/i, '')])[1];
+  if (!model) return '';
+  return cleanName(short && !model.toLowerCase().includes(short.toLowerCase()) ? `${short} ${model}` : model).slice(0, 48);
+}
+
+// SMBIOS chassis types (the same numbers on Windows and Linux).
+function kindFromChassis(type, hasBattery) {
+  if ([8, 9, 10, 11, 12, 14, 18, 21, 30, 31, 32].includes(type)) return 'laptop';
+  if (type === 13) return 'allinone';
+  if ([4, 5, 34, 35, 36].includes(type)) return 'mini';
+  if ([3, 6, 7, 15, 16, 17, 23, 24].includes(type)) return 'tower';
+  return hasBattery ? 'laptop' : 'tower';
+}
+
+function runQuiet(cmd, argv, timeout) {
+  return new Promise((resolve, reject) => {
+    execFile(cmd, argv, { timeout, windowsHide: true, maxBuffer: 1 << 20 }, (err, stdout) => (err ? reject(err) : resolve(String(stdout))));
+  });
+}
+
+async function detectDevice() {
+  try {
+    if (process.platform === 'darwin') {
+      const hw = JSON.parse(await runQuiet('system_profiler', ['SPHardwareDataType', '-json'], 10_000)).SPHardwareDataType?.[0] || {};
+      const name = String(hw.machine_name || '');
+      const kind = /macbook/i.test(name) ? 'laptop' : /mini/i.test(name) ? 'mini' : /studio/i.test(name) ? 'studio'
+        : /mac pro/i.test(name) ? 'tower' : /imac/i.test(name) ? 'allinone' : 'desktop';
+      return { kind, model: cleanName(name).slice(0, 48), apple: true };
+    }
+    if (process.platform === 'win32') {
+      const script = '$e = Get-CimInstance Win32_SystemEnclosure; $c = Get-CimInstance Win32_ComputerSystem; '
+        + '$p = Get-CimInstance Win32_ComputerSystemProduct; $b = @(Get-CimInstance Win32_Battery).Count; '
+        + '[pscustomobject]@{ chassis = @($e.ChassisTypes); maker = $c.Manufacturer; model = $c.Model; version = $p.Version; battery = $b } | ConvertTo-Json -Compress';
+      const d = JSON.parse(await runQuiet('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], 20_000));
+      const chassis = Array.isArray(d.chassis) ? Number(d.chassis[0]) : Number(d.chassis);
+      // Lenovo puts the friendly name ("ThinkPad X1 Carbon") in Version and a part number in Model.
+      const model = /lenovo/i.test(d.maker || '') && d.version && !JUNK_MODEL.test(d.version) ? d.version : d.model;
+      return { kind: kindFromChassis(chassis, d.battery > 0), model: modelName(d.maker, model), apple: false };
+    }
+    const read = (file) => fsp.readFile(`/sys/class/dmi/id/${file}`, 'utf8').then((x) => x.trim(), () => '');
+    const [type, vendor, product] = await Promise.all([read('chassis_type'), read('sys_vendor'), read('product_name')]);
+    const battery = (await fsp.readdir('/sys/class/power_supply').catch(() => [])).some((n) => /^BAT/i.test(n));
+    return { kind: kindFromChassis(Number(type), battery), model: modelName(vendor, product), apple: false };
+  } catch {
+    return { kind: 'desktop', model: '', apple: process.platform === 'darwin' };
+  }
+}
+
 function spawnDetached(cmd, argv, opts = {}) {
   try {
     const child = spawn(cmd, argv, { detached: true, stdio: 'ignore', windowsHide: false, ...opts });
@@ -389,6 +457,7 @@ function createFileHop(options = {}) {
   let actualPort = opts.port;
   let uiHtml = '';
   let iconSvg = '';
+  let devicesJs = '';
   const timers = [];
 
   // ---------------------------------------------------------------- live updates to the window (SSE)
@@ -413,7 +482,7 @@ function createFileHop(options = {}) {
   }
 
   function meInfo() {
-    return { id: config.id, name: config.name, platform: process.platform, port: actualPort, addresses: localAddresses(), version: VERSION };
+    return { id: config.id, name: config.name, platform: process.platform, device, port: actualPort, addresses: localAddresses(), version: VERSION };
   }
   function settingsView() { return { name: config.name, receiveDir: config.receiveDir, theme: config.theme }; }
   function fullState() {
@@ -422,14 +491,17 @@ function createFileHop(options = {}) {
 
   // ---------------------------------------------------------------- peers & discovery
 
-  const peers = new Map(); // id -> { id, name, platform, host, port, lastSeen, hostSeen, manualAddr }
+  const peers = new Map(); // id -> { id, name, platform, device, host, port, lastSeen, hostSeen, manualAddr }
+  let device = { kind: null, model: '', apple: process.platform === 'darwin' }; // filled in by detectDevice()
 
   function publicPeer(p) {
-    return { id: p.id, name: p.name, platform: p.platform, host: p.host, port: p.port, manual: Boolean(p.manualAddr) };
+    return { id: p.id, name: p.name, platform: p.platform, device: p.device, host: p.host, port: p.port, manual: Boolean(p.manualAddr) };
   }
   function peerList() {
     return [...peers.values()].sort((a, b) => a.name.localeCompare(b.name)).map(publicPeer);
   }
+
+  const existing0 = (id) => peers.has(id);
 
   function upsertPeer(info, manualAddr) {
     if (!info || typeof info.id !== 'string' || !/^[a-f0-9]{32}$/.test(info.id) || info.id === config.id) return null;
@@ -437,6 +509,7 @@ function createFileHop(options = {}) {
     if (!Number.isInteger(port) || port < 1 || port > 65535 || !info.host) return null;
     const name = cleanName(info.name) || 'Unknown device';
     const platform = typeof info.platform === 'string' ? info.platform.slice(0, 16) : '';
+    const dev = cleanDevice(info.device) || (existing0(info.id) && peers.get(info.id).device) || null;
     const now = Date.now();
     const existing = peers.get(info.id);
     const p = existing || { id: info.id, hostSeen: 0 };
@@ -444,8 +517,8 @@ function createFileHop(options = {}) {
     const keepHost = existing && existing.host !== info.host && now - existing.hostSeen < 8000;
     const host = keepHost ? existing.host : info.host;
     const changed = !existing || p.name !== name || p.host !== host || p.port !== port || p.platform !== platform
-      || (manualAddr && p.manualAddr !== manualAddr);
-    Object.assign(p, { name, platform, host, port: keepHost ? existing.port : port, lastSeen: now });
+      || JSON.stringify(p.device) !== JSON.stringify(dev) || (manualAddr && p.manualAddr !== manualAddr);
+    Object.assign(p, { name, platform, device: dev, host, port: keepHost ? existing.port : port, lastSeen: now });
     if (!keepHost) p.hostSeen = now;
     if (manualAddr) p.manualAddr = manualAddr;
     peers.set(p.id, p);
@@ -463,7 +536,7 @@ function createFileHop(options = {}) {
   }
 
   function helloInfo() {
-    return { app: 'filehop', proto: PROTOCOL, id: config.id, name: config.name, platform: process.platform, port: actualPort, version: VERSION };
+    return { app: 'filehop', proto: PROTOCOL, id: config.id, name: config.name, platform: process.platform, device, port: actualPort, version: VERSION };
   }
 
   // Sent when we contact another computer directly, so it learns about us too
@@ -474,6 +547,7 @@ function createFileHop(options = {}) {
       'x-filehop-name': encodeURIComponent(config.name),
       'x-filehop-port': String(actualPort),
       'x-filehop-platform': process.platform,
+      'x-filehop-device': encodeURIComponent(JSON.stringify(device)),
     };
   }
 
@@ -482,7 +556,9 @@ function createFileHop(options = {}) {
     if (!id) return;
     let name = '';
     try { name = decodeURIComponent(req.headers['x-filehop-name'] || ''); } catch { /* ignore */ }
-    upsertPeer({ id, name, platform: req.headers['x-filehop-platform'], port: req.headers['x-filehop-port'], host: normalizeIp(req.socket.remoteAddress) });
+    let dev = null;
+    try { dev = JSON.parse(decodeURIComponent(req.headers['x-filehop-device'] || 'null')); } catch { /* ignore */ }
+    upsertPeer({ id, name, platform: req.headers['x-filehop-platform'], device: dev, port: req.headers['x-filehop-port'], host: normalizeIp(req.socket.remoteAddress) });
   }
 
   let udp = null;
@@ -520,7 +596,7 @@ function createFileHop(options = {}) {
       try { m = JSON.parse(buf.toString('utf8')); } catch { return; }
       if (!m || m.app !== 'filehop' || m.proto !== PROTOCOL || m.id === config.id) return;
       const isNew = !peers.has(m.id);
-      upsertPeer({ id: m.id, name: m.name, platform: m.platform, port: m.port, host: rinfo.address });
+      upsertPeer({ id: m.id, name: m.name, platform: m.platform, device: m.device, port: m.port, host: rinfo.address });
       if (m.kind === 'hello' || (isNew && m.kind !== 'reply')) {
         sendAnnouncement('reply', { host: rinfo.address, port: rinfo.port });
       }
@@ -710,7 +786,7 @@ function createFileHop(options = {}) {
     const manifest = buildIncomingManifest(body.items, body.dirs);
     const from = body.from || {};
     const host = normalizeIp(req.socket.remoteAddress);
-    if (from.id) upsertPeer({ id: from.id, name: from.name, platform: from.platform, port: from.port, host });
+    if (from.id) upsertPeer({ id: from.id, name: from.name, platform: from.platform, device: from.device, port: from.port, host });
 
     const t = makeTransfer({
       direction: 'in',
@@ -885,7 +961,7 @@ function createFileHop(options = {}) {
     try {
       r = await peerJson(peer.host, peer.port, 'POST', '/peer/offer', {
         proto: PROTOCOL,
-        from: { id: config.id, name: config.name, platform: process.platform, port: actualPort },
+        from: { id: config.id, name: config.name, platform: process.platform, device, port: actualPort },
         items: t.items,
         dirs,
       }, { timeout: OFFER_TIMEOUT_MS + 20_000, track: t._inflight });
@@ -1253,9 +1329,13 @@ function createFileHop(options = {}) {
           'content-type': 'text/html; charset=utf-8',
           'cache-control': 'no-store',
           'x-frame-options': 'DENY',
-          'content-security-policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
+          'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
         });
         return res.end(html);
+      }
+      if (req.method === 'GET' && url.pathname === '/devices.js') {
+        res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' });
+        return res.end(devicesJs);
       }
       if (req.method === 'GET' && url.pathname === '/icon.svg') {
         res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'max-age=3600' });
@@ -1329,8 +1409,11 @@ function createFileHop(options = {}) {
     saveConfig();
     uiHtml = fs.readFileSync(path.join(__dirname, 'ui.html'), 'utf8');
     iconSvg = fs.readFileSync(path.join(__dirname, 'icon.svg'), 'utf8');
+    devicesJs = fs.readFileSync(path.join(__dirname, 'devices.js'), 'utf8');
     actualPort = await listenWithFallback(opts.port);
     startDiscovery();
+    // Work out what kind of computer this is (takes a moment), then tell the others straight away.
+    detectDevice().then((d) => { device = d; emit('me', meInfo()); sendAnnouncement('announce'); });
     timers.push(
       setInterval(() => { for (const t of transfers.values()) if (t._dirty) updateTransfer(t); }, 250),
       setInterval(prunePeers, 2000),
@@ -1386,4 +1469,4 @@ function createFileHop(options = {}) {
   return api;
 }
 
-module.exports = { createFileHop, defaultDataDir, localAddresses, VERSION, DEFAULT_PORT, APP_NAME };
+module.exports = { createFileHop, defaultDataDir, localAddresses, detectDevice, cleanDevice, VERSION, DEFAULT_PORT, APP_NAME };

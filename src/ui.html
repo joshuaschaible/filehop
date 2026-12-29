@@ -104,20 +104,33 @@
   .scanning { display: inline-flex; align-items: center; gap: 6px; color: var(--faint); font-size: 12px; }
   .scanning i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
-  #peerList { flex: 1; min-height: 0; overflow: auto; padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
-  .peer {
-    display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; padding: 9px 10px;
-    border: 1px solid transparent; background: transparent; border-radius: 10px;
+  /* Devices are cards: a picture of that kind of computer, then its name. */
+  #peerList {
+    flex: 1; min-height: 0; overflow: auto; padding: 4px 12px 12px; display: grid; gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); align-content: start;
+    contain: size; /* a long list scrolls inside the panel instead of making the whole page taller */
   }
-  .peer:hover:not(:disabled) { background: var(--hover); }
-  .peer[aria-checked=true] { background: var(--hover); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
-  .peer-icon { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); }
-  .peer[aria-checked=true] .peer-icon { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  .peer-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-  .peer-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .peer-meta { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .peer .forget { visibility: hidden; }
-  .peer:hover .forget { visibility: visible; }
+  .peer {
+    position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 10px 9px;
+    border: 1px solid var(--border); border-radius: 12px; background: var(--panel-2); text-align: left; cursor: pointer;
+    transition: border-color .12s, background-color .12s, box-shadow .12s;
+  }
+  .peer:hover { background: var(--hover); }
+  .peer[aria-checked=true] { background: var(--panel); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .peer-art { height: 64px; display: grid; place-items: center; }
+  .peer-art svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .peer-text { display: flex; flex-direction: column; min-width: 0; }
+  .peer-name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .peer-meta, .peer-host { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .peer-host { color: var(--faint); font-size: 11px; }
+  .peer-check {
+    position: absolute; top: 7px; left: 7px; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); color: var(--on-accent); display: none; place-items: center;
+  }
+  .peer-check svg { width: 11px; height: 11px; display: block; }
+  .peer[aria-checked=true] .peer-check { display: grid; }
+  .peer .forget { position: absolute; top: 4px; right: 4px; visibility: hidden; }
+  .peer:hover .forget, .peer:focus-within .forget { visibility: visible; }
   /* Empty states: a soft round badge with an icon, a short title and one line of help, centred in the panel. */
   .empty-state {
     flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -257,6 +270,7 @@
   @media (max-width: 760px) {
     main { grid-template-columns: minmax(0, 1fr); align-content: start; }
     .devices { flex: none; min-height: 220px; }
+    #peerList { contain: none; } /* one column: show every device, the page scrolls */
   }
 </style>
 </head>
@@ -409,6 +423,7 @@
 <input type="file" id="pickFolder" webkitdirectory hidden>
 <div id="toast" role="status" aria-live="polite"></div>
 
+<script src="/devices.js"></script>
 <script>
 'use strict';
 const TOKEN = '__FILEHOP_TOKEN__';
@@ -628,14 +643,22 @@ function renderPeers() {
   if (!state.selectedPeer && peers.length === 1) state.selectedPeer = peers[0].id;
   list.replaceChildren(...peers.map((p) => {
     const selected = p.id === state.selectedPeer;
-    const kind = p.platform === 'darwin' ? 'laptop' : 'desktop';
+    // The picture: what the computer says it is, or a best guess from its operating system.
+    const dev = p.device || {};
+    const kind = dev.kind || (p.platform === 'darwin' ? 'laptop' : 'desktop');
+    const apple = dev.kind ? dev.apple : p.platform === 'darwin';
+    const os = PLATFORM[p.platform] || p.platform || '';
+    const meta = dev.model && dev.model !== p.name ? dev.model : os;
     return h('div', { class: 'peer', role: 'radio', tabindex: '0', 'aria-checked': String(selected),
+      title: [p.name, dev.model, os, p.host].filter(Boolean).join('\n'),
       onclick: () => selectPeer(p.id),
       onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectPeer(p.id); } } },
-      h('span', { class: 'peer-icon', html: ICON[kind] }),
-      h('span', { class: 'peer-text' },
+      h('span', { class: 'peer-check', html: ICON.check }),
+      h('div', { class: 'peer-art', html: window.deviceArt ? window.deviceArt(kind, apple) : '' }),
+      h('div', { class: 'peer-text' },
         h('span', { class: 'peer-name', text: p.name }),
-        h('span', { class: 'peer-meta', text: [PLATFORM[p.platform] || p.platform, p.host].filter(Boolean).join(' · ') })),
+        h('span', { class: 'peer-meta', text: meta }),
+        h('span', { class: 'peer-host', text: p.host })),
       p.manual ? h('button', { class: 'quiet icon-btn small forget', title: 'Forget this address', 'aria-label': `Forget ${p.name}`, html: ICON.x,
         onclick: (e) => { e.stopPropagation(); api('/api/peers/forget', { json: { id: p.id } }).catch((err) => toast(err.message, 'error')); } }) : null);
   }));

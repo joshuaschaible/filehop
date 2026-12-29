@@ -3,7 +3,9 @@
 Send files and folders between computers on the same network: Windows, Mac and Linux, in any
 combination. The computers talk to each other directly. No cloud, no account, no third-party server.
 
-- Finds the other computers on your network by itself (or add one by its IP address)
+- Finds the other computers on your network by itself (or add one by its IP address), and shows each
+  as a picture of that kind of machine: laptop, all-in-one, mini, studio box, tower
+  (Macs report their model; PCs their case type and maker/model)
 - Sends whole folders, keeping their structure, empty folders included
 - Every computer can send and receive at the same time, to and from several computers at once
 - Nothing is saved until the receiver clicks **Accept**
