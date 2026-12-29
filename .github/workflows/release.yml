@@ -27,7 +27,19 @@ jobs:
       - run: npm ci
       - name: Test
         run: npm test
-      - name: Build and publish
+      # Uploads into a *draft* release, which installed copies can't see yet.
+      - name: Build and upload
         run: npx electron-builder --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Only once every system's files are uploaded does the release go public, so installed copies
+  # never find a half-finished release. If any build failed, this doesn't run and nothing goes public.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Make the release public
+        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

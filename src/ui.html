@@ -172,7 +172,10 @@
     width: min(480px, calc(100vw - 32px)); box-shadow: 0 20px 50px rgba(0, 0, 0, .25);
   }
   dialog::backdrop { background: rgba(10, 12, 18, .45); }
-  .dlg { padding: 20px 22px; display: grid; gap: 14px; }
+  dialog:focus, dialog:focus-visible { outline: none; } /* the dialog itself gets focus on open; no ring around it */
+  /* minmax(0, 1fr): long text (paths, web addresses) wraps instead of widening the dialog. */
+  .dlg { padding: 20px 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .dlg .note, .dlg .errbox, .dlg .warnbox { overflow-wrap: anywhere; }
   .dlg h3 { margin: 0; font-size: 17px; line-height: 1.3; }
   .dlg .sub { color: var(--muted); margin-top: -8px; }
   .dlg ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 10px; max-height: 210px; overflow: auto; }
@@ -1084,9 +1087,11 @@ function renderUpdate(s) {
     downloading: `Downloading FileHop ${u.version || ''}… ${u.percent || 0}%`,
     downloaded: `FileHop ${u.version} is ready to install.`,
     available: `FileHop ${u.version} is available to download.`,
-    error: `Couldn't check for updates${u.error ? `: ${u.error}` : ''}.`,
+    error: 'Couldn\'t check for updates right now. FileHop will try again later.',
   }[u.state] || '';
   $('#settingsUpdateText').textContent = text;
+  // The technical reason is still there for anyone who hovers over it.
+  $('#settingsUpdateText').title = u.state === 'error' && u.error ? u.error : '';
   $('#checkUpdatesBtn').disabled = u.state === 'disabled' || u.state === 'checking' || u.state === 'downloading';
 }
 $('#checkUpdatesBtn').onclick = async () => renderUpdate(await window.filehop.checkForUpdates());
