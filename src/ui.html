@@ -50,6 +50,12 @@
   button.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
   button.quiet { border-color: transparent; background: transparent; color: var(--muted); padding: 4px 8px; }
   button.quiet:hover:not(:disabled) { color: var(--text); }
+  /* Icon-only buttons: a fixed square with the icon centred exactly (an inline icon would sit on the
+     text baseline, leaving a gap underneath that shows as soon as the hover background appears). */
+  button.icon-btn { flex: none; width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; line-height: 0; }
+  button.icon-btn.small { width: 26px; height: 26px; border-radius: 7px; }
+  button.icon-btn.large { width: 34px; height: 34px; }
+  button.icon-btn svg { display: block; }
   button.danger { color: var(--err); }
   input[type=text] {
     font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
@@ -99,7 +105,7 @@
   .peer-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
   .peer-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .peer-meta { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .peer .forget { visibility: hidden; padding: 2px 6px; }
+  .peer .forget { visibility: hidden; }
   .peer:hover .forget { visibility: visible; }
   .empty { color: var(--muted); padding: 10px 16px 14px; font-size: 13px; }
   .empty b { color: var(--text); font-weight: 600; }
@@ -155,7 +161,8 @@
   .xfer-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .xfer-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
   .xfer-actions { display: flex; gap: 6px; }
-  .xfer-actions button { padding: 4px 11px; font-size: 13px; }
+  .xfer-actions { align-items: center; }
+  .xfer-actions button:not(.icon-btn) { padding: 4px 11px; font-size: 13px; }
   .xfer-sub { color: var(--muted); font-size: 12.5px; margin-top: -4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bar { height: 6px; border-radius: 99px; background: var(--hover); overflow: hidden; }
   .bar > div { height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .25s linear; }
@@ -201,7 +208,7 @@
   .addr-row { display: flex; align-items: center; gap: 6px; }
   .addr-row code { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   /* Fixed size, so swapping the copy icon for the check mark can't change the layout. */
-  .copy-btn { flex: none; width: 28px; height: 28px; padding: 0; display: inline-grid; place-items: center; color: var(--muted); }
+  .copy-btn { color: var(--muted); }
   .copy-btn svg { width: 15px; height: 15px; }
   .copy-btn.copied { color: var(--ok); border-color: var(--ok); }
 
@@ -227,7 +234,7 @@
       FileHop
     </div>
     <div class="whoami" title="This is how other computers see this one"><span class="live"></span><span>Visible as</span><strong id="meName">…</strong></div>
-    <button class="quiet" id="settingsBtn" title="Settings" aria-label="Settings">
+    <button class="quiet icon-btn large" id="settingsBtn" title="Settings" aria-label="Settings">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
   </header>
@@ -514,7 +521,7 @@ function renderMe() {
     box.replaceChildren(...(addrs.length
       ? addrs.map((a) => h('div', { class: 'addr-row' },
         h('code', { text: a }),
-        h('button', { class: 'copy-btn', title: 'Copy address', 'aria-label': `Copy ${a}`, html: ICON.copy, onclick: (e) => copyText(a, e.currentTarget) })))
+        h('button', { class: 'icon-btn small copy-btn', title: 'Copy address', 'aria-label': `Copy ${a}`, html: ICON.copy, onclick: (e) => copyText(a, e.currentTarget) })))
       : [h('code', { text: 'Not connected to a network' })]));
   }
   $('#meDir').textContent = state.settings?.receiveDir || '';
@@ -582,7 +589,7 @@ function renderPeers() {
       h('span', { class: 'peer-text' },
         h('span', { class: 'peer-name', text: p.name }),
         h('span', { class: 'peer-meta', text: [PLATFORM[p.platform] || p.platform, p.host].filter(Boolean).join(' · ') })),
-      p.manual ? h('button', { class: 'quiet forget', title: 'Forget this address', 'aria-label': `Forget ${p.name}`, html: ICON.x,
+      p.manual ? h('button', { class: 'quiet icon-btn small forget', title: 'Forget this address', 'aria-label': `Forget ${p.name}`, html: ICON.x,
         onclick: (e) => { e.stopPropagation(); api('/api/peers/forget', { json: { id: p.id } }).catch((err) => toast(err.message, 'error')); } }) : null);
   }));
   $('#peerEmpty').hidden = peers.length > 0;
@@ -754,7 +761,7 @@ function renderStaged() {
     h('span', { class: 'item-icon', html: g.isDir ? ICON.folder : ICON.file }),
     h('span', { class: 'item-name', text: g.name, title: g.name }),
     h('span', { class: 'item-meta', text: g.isDir ? `${plural(g.files, 'file')} · ${fmtBytes(g.bytes)}` : fmtBytes(g.bytes) }),
-    h('button', { class: 'quiet', title: 'Remove', 'aria-label': `Remove ${g.name}`, html: ICON.x, onclick: () => removeGroup(g.key) }))));
+    h('button', { class: 'quiet icon-btn small', title: 'Remove', 'aria-label': `Remove ${g.name}`, html: ICON.x, onclick: () => removeGroup(g.key) }))));
   const peer = state.peers.find((p) => p.id === state.selectedPeer);
   const btn = $('#sendBtn');
   btn.disabled = !peer;
@@ -954,7 +961,7 @@ function renderTransfer(t) {
       kids.push(act('Cancel', () => cancelTransfer(t.id), 'danger'));
     } else {
       if (t.canOpen) kids.push(act('Show in folder', () => api(`/api/transfers/${t.id}/open`, { json: {} }).catch((e) => toast(e.message, 'error'))));
-      kids.push(h('button', { class: 'quiet', title: 'Remove from list', 'aria-label': 'Remove from list', html: ICON.x,
+      kids.push(h('button', { class: 'quiet icon-btn small', title: 'Remove from list', 'aria-label': 'Remove from list', html: ICON.x,
         onclick: () => api(`/api/transfers/${t.id}/dismiss`, { json: {} }).catch((e) => toast(e.message, 'error')) }));
     }
     actions.replaceChildren(...kids);
