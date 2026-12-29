@@ -6,29 +6,31 @@
 <title>FileHop</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <style>
+  /* Warm neutral greys (no blue cast); FileHop's violet is only a small accent: main button,
+     selection and progress. */
   :root {
-    --bg: #f3f4f7; --panel: #ffffff; --panel-2: #f7f8fa; --hover: #f0f1f5;
-    --text: #14161b; --muted: #687080; --faint: #9aa1ad; --border: #e3e5ea;
-    --accent: #4f46e5; --accent-soft: #eef0ff; --on-accent: #ffffff;
-    --ok: #0f8a5f; --ok-soft: #e7f6ef; --err: #c8312b; --err-soft: #fdeceb; --warn: #9a5b00; --warn-soft: #fff4e0;
-    --radius: 12px; --shadow: 0 1px 2px rgba(16, 24, 40, .05);
+    --bg: #f5f4ef; --panel: #ffffff; --panel-2: #faf9f5; --hover: #f0efe9;
+    --text: #1f1e1c; --muted: #6f6d66; --faint: #a3a19a; --border: #e6e4dc;
+    --accent: #5b4de6; --accent-soft: #f2f0fb; --on-accent: #ffffff;
+    --ok: #2f7d4f; --ok-soft: #eaf3ec; --err: #c4412f; --err-soft: #fbece8; --warn: #96600a; --warn-soft: #fbf2e1;
+    --radius: 12px; --shadow: 0 1px 2px rgba(30, 28, 20, .05);
     color-scheme: light;
   }
   /* Dark colours: when chosen in Settings, or when set to System and the computer is in dark mode. */
   :root[data-theme="dark"] {
-    --bg: #0f1115; --panel: #171a20; --panel-2: #1c1f27; --hover: #222631;
-    --text: #e8eaef; --muted: #9ba2b0; --faint: #6c7381; --border: #2a2e38;
-    --accent: #8b8cf8; --accent-soft: #24264a; --on-accent: #0f1115;
-    --ok: #45c99a; --ok-soft: #12291f; --err: #f2847d; --err-soft: #2f1716; --warn: #f0b75a; --warn-soft: #2d2312;
+    --bg: #1f1e1d; --panel: #262624; --panel-2: #2b2a28; --hover: #33322f;
+    --text: #f3f2ee; --muted: #a8a59c; --faint: #75736c; --border: #3a3936;
+    --accent: #9d95f6; --accent-soft: #2e2c35; --on-accent: #1f1e1d;
+    --ok: #6cc08b; --ok-soft: #243028; --err: #ef8a78; --err-soft: #3a2521; --warn: #e9b15c; --warn-soft: #362d1d;
     --shadow: none;
     color-scheme: dark;
   }
   @media (prefers-color-scheme: dark) {
     :root[data-theme="system"] {
-      --bg: #0f1115; --panel: #171a20; --panel-2: #1c1f27; --hover: #222631;
-      --text: #e8eaef; --muted: #9ba2b0; --faint: #6c7381; --border: #2a2e38;
-      --accent: #8b8cf8; --accent-soft: #24264a; --on-accent: #0f1115;
-      --ok: #45c99a; --ok-soft: #12291f; --err: #f2847d; --err-soft: #2f1716; --warn: #f0b75a; --warn-soft: #2d2312;
+      --bg: #1f1e1d; --panel: #262624; --panel-2: #2b2a28; --hover: #33322f;
+      --text: #f3f2ee; --muted: #a8a59c; --faint: #75736c; --border: #3a3936;
+      --accent: #9d95f6; --accent-soft: #2e2c35; --on-accent: #1f1e1d;
+      --ok: #6cc08b; --ok-soft: #243028; --err: #ef8a78; --err-soft: #3a2521; --warn: #e9b15c; --warn-soft: #362d1d;
       --shadow: none;
       color-scheme: dark;
     }
@@ -85,7 +87,7 @@
   .live { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
   .banner { padding: 8px 20px; background: var(--err-soft); color: var(--err); display: flex; gap: 12px; align-items: center; }
   .banner[hidden] { display: none; }
-  .banner.info { background: var(--accent-soft); color: var(--text); }
+  .banner.info { background: var(--panel-2); color: var(--text); border-bottom: 1px solid var(--border); }
   .banner.info button { padding: 4px 12px; }
   .banner .grow { flex: 1; }
 
@@ -99,7 +101,7 @@
   aside { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
   .devices { display: flex; flex-direction: column; min-height: 0; flex: 1; }
   .scanning { display: inline-flex; align-items: center; gap: 6px; color: var(--faint); font-size: 12px; }
-  .scanning i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s ease-in-out infinite; }
+  .scanning i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
   #peerList { overflow: auto; padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
   .peer {
@@ -107,7 +109,7 @@
     border: 1px solid transparent; background: transparent; border-radius: 10px;
   }
   .peer:hover:not(:disabled) { background: var(--hover); }
-  .peer[aria-checked=true] { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+  .peer[aria-checked=true] { background: var(--hover); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
   .peer-icon { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); }
   .peer[aria-checked=true] .peer-icon { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .peer-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
@@ -122,14 +124,14 @@
   }
   .es-art {
     position: relative; width: 56px; height: 56px; margin-bottom: 12px; border-radius: 50%;
-    display: grid; place-items: center; background: var(--accent-soft); color: var(--accent);
+    display: grid; place-items: center; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
   }
   .es-art svg { width: 24px; height: 24px; display: block; }
   .es-title { color: var(--text); font-weight: 600; font-size: 14px; }
   .es-text { font-size: 13px; line-height: 1.5; max-width: 250px; }
   /* Gentle "searching" ripples around the badge. */
   .es-art.pulse::before, .es-art.pulse::after {
-    content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--accent);
+    content: ''; position: absolute; inset: -1px; border-radius: 50%; border: 1.5px solid var(--faint);
     opacity: 0; animation: es-ripple 2.8s ease-out infinite;
   }
   .es-art.pulse::after { animation-delay: 1.4s; }
@@ -153,7 +155,7 @@
     border: 1.5px dashed var(--border); border-radius: 10px; padding: 26px 16px; text-align: center;
     display: grid; gap: 10px; justify-items: center; background: var(--panel-2); transition: border-color .15s, background .15s;
   }
-  .drop .drop-icon { color: var(--accent); display: grid; }
+  .drop .drop-icon { color: var(--muted); display: grid; }
   .drop .drop-icon svg { width: 26px; height: 26px; }
   .send.compact .drop .drop-icon svg { width: 22px; height: 22px; }
   .drop-title { font-size: 15px; font-weight: 600; }

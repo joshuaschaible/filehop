@@ -88,7 +88,7 @@ function createWindow() {
     title: 'FileHop',
     show: false,
     icon: ICON,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1115' : '#f3f4f7',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1f1e1d' : '#f5f4ef', // matches --bg in ui.html
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
